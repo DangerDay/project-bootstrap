@@ -12,7 +12,7 @@
 
 ## How it works
 
-<img src="docs/images/bootstrap-workflow.svg" alt="You give intent to an orchestrator that keeps project memory in your repo. It sends work to light, mid-level and strong models, tracks it on Agent Kanban, then verifies it, lands it and hands it to you for review." width="100%">
+<img src="docs/images/bootstrap-workflow.svg" alt="You give intent to an orchestrator that keeps project memory in your repo. For each task it picks the cheapest model that can do it well, based on how clear and how risky the work is, and moves up one level if a check fails. It tracks the work on Agent Kanban, then verifies it, lands it and hands it to you for review." width="100%">
 
 - 🧠 **Remembers.** Decisions live in your repo, not in a chat you closed.
 - 🤝 **Delegates.** One orchestrator briefs the agents and picks the lightest model that can do each job.
