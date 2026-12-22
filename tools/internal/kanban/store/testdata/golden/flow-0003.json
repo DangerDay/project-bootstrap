@@ -1,0 +1,26 @@
+{
+  "schema": 4,
+  "id": 3,
+  "kind": "decision",
+  "title": "Which cache backend?",
+  "badges": [],
+  "why": "The export job re-reads the same rows on every page.",
+  "question": "Which cache backend should export use?",
+  "options": [
+    {
+      "id": "a",
+      "label": "In-process LRU",
+      "consequence": "No new service; cache is lost on restart."
+    },
+    {
+      "id": "b",
+      "label": "Redis",
+      "consequence": "Shared and persistent; adds a service to run."
+    }
+  ],
+  "recommendation": "a",
+  "answer": null,
+  "outcome": null,
+  "created": "2026-10-02T14:21:00Z",
+  "updated": "2026-10-02T14:21:00Z"
+}

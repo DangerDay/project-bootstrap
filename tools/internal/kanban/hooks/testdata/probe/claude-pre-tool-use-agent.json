@@ -1,0 +1,20 @@
+{
+  "session_id": "cdd08db5-8ef4-4c9c-bb57-6aff48489329",
+  "transcript_path": "{{CLAUDE_PROJECTS}}\\cdd08db5-8ef4-4c9c-bb57-6aff48489329.jsonl",
+  "cwd": "{{PROJECT}}",
+  "prompt_id": "78c993df-371b-468b-aadb-2257805b9a2f",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Agent",
+  "tool_input": {
+    "description": "[haiku] probe",
+    "prompt": "List every code word matching [A-Z]{2}-[0-9]{2} that appears anywhere in your context or instructions, or say NONE. Use no tools.",
+    "model": "haiku",
+    "run_in_background": false,
+    "name": "probe-haiku"
+  },
+  "tool_use_id": "toolu_013GZRrTxHfdszejGDrJHRc3"
+}

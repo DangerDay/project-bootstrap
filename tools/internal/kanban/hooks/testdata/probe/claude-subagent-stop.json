@@ -1,0 +1,15 @@
+{
+  "session_id": "cdd08db5-8ef4-4c9c-bb57-6aff48489329",
+  "transcript_path": "{{CLAUDE_PROJECTS}}\\cdd08db5-8ef4-4c9c-bb57-6aff48489329.jsonl",
+  "cwd": "{{PROJECT}}",
+  "prompt_id": "78c993df-371b-468b-aadb-2257805b9a2f",
+  "permission_mode": "default",
+  "agent_id": "a3b787f0647290bf5",
+  "agent_type": "general-purpose",
+  "hook_event_name": "SubagentStop",
+  "stop_hook_active": false,
+  "agent_transcript_path": "{{CLAUDE_PROJECTS}}\\cdd08db5-8ef4-4c9c-bb57-6aff48489329\\subagents\\agent-a3b787f0647290bf5.jsonl",
+  "last_assistant_message": "SA-33\nPT-44",
+  "background_tasks": [],
+  "session_crons": []
+}

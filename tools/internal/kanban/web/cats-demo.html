@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cats demo (dev only)</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f6f7f9; --column: #eef0f3; --card: #ffffff; --border: #e2e5ea; --text: #1a1d23; --muted: #6b7280;
+    --accent: #2f6fed; --warn: #b45309; --ok: #15803d;
+    --mono: ui-monospace, "Cascadia Mono", Menlo, monospace;
+  }
+  :root[data-theme="dark"] {
+    --bg: #101216; --column: #16191f; --card: #1c2027; --border: #2a2f38; --text: #e6e8ec; --muted: #8b93a1;
+    --accent: #6b9bff; --warn: #f0b24a; --ok: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+  header { height: 52px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  header .phase { color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; margin-right: 6px; }
+  .dot.off { background: var(--muted); }
+  header .grow { flex: 1; }
+  .warnchip { color: var(--warn); border: 1px solid var(--warn); border-radius: 6px; padding: 1px 8px; font-size: 11px; }
+  main { flex: 1; display: flex; min-height: 0; }
+  .board { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 16px; min-width: 0; }
+  .lane { background: var(--column); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .lane-head { height: 36px; flex: none; display: flex; align-items: center; padding: 0 12px; }
+  .lane-title { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  .lane-title .n { font-weight: 400; margin-left: 6px; }
+  .lane[data-lane="waiting_on_me"] .lane-title::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); margin-right: 6px; vertical-align: 1px; }
+  .lane-body { flex: 1; overflow-y: auto; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; position: relative; flex: none; transition: border-color .12s; }
+  .card:hover { border-color: var(--muted); }
+  .card.sel { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .card.dragging { opacity: .5; }
+  .title { font-size: 13px; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .meta { color: var(--muted); font-size: 11px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .ask { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .badge { display: inline-block; font-size: 11px; border: 1px solid var(--muted); color: var(--muted); border-radius: 6px; padding: 0 6px; margin-top: 6px; margin-right: 4px; }
+  .badge.blocked { border-color: var(--warn); color: var(--warn); }
+  .badge.verifying { border-color: var(--accent); color: var(--accent); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; border: 1px solid var(--border); border-radius: 6px; padding: 1px 8px; margin-top: 8px; }
+  .live { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .hair { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--border); border-radius: 0 0 8px 8px; overflow: hidden; }
+  .hair i { display: block; height: 100%; background: var(--accent); }
+  .row { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+  .btn { font: inherit; font-size: 12px; background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .caret { position: absolute; right: 8px; top: 8px; font-size: 11px; color: var(--muted); }
+  .card.done { padding: 0 12px; height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card.done .title { -webkit-line-clamp: 1; font-weight: 400; }
+  .card.done .cost { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  aside { width: 292px; flex: none; border-left: 1px solid var(--border); overflow-y: auto; padding: 12px; background: var(--bg); }
+  aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 6px; }
+  aside h2:first-child { margin-top: 0; }
+  aside .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  aside .btn { text-align: left; padding: 3px 8px; }
+  aside label { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 3px 0; }
+  aside select { font: inherit; font-size: 12px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 2px 4px; width: 100%; margin-bottom: 4px; }
+  .stat { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: pre; }
+  #drawer { position: fixed; top: 52px; right: 292px; bottom: 0; width: 320px; background: var(--card); border-left: 1px solid var(--border); padding: 16px; display: none; z-index: 40; }
+  #drawer.open { display: block; }
+  #cats { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
+  #sheet { position: fixed; left: 16px; bottom: 16px; z-index: 60; background: var(--card); border: 1px solid var(--border); border-radius: 8px; display: none; padding: 6px; }
+  #sheet.open { display: block; }
+</style>
+</head>
+<body>
+<header id="hdr">
+  <h1>demo-project</h1>
+  <span class="phase">Phase: build the board</span>
+  <span><span class="dot" id="odot"></span><span id="otxt">orchestrator connected</span></span>
+  <span class="warnchip" id="wt" hidden>2 leftover worktrees</span>
+  <span class="grow"></span>
+  <span class="phase">last verify: passed</span>
+</header>
+<main>
+  <div class="board" id="board"></div>
+  <aside id="panel">
+    <h2>Settings</h2>
+    <label><input type="checkbox" id="s-enabled" checked> Cats</label>
+    <label><input type="checkbox" id="s-theme"> Dark theme</label>
+    <label><input type="checkbox" id="s-reduced"> Reduced motion (media query)</label>
+    <label><input type="checkbox" id="s-calm"> Calm mode</label>
+    <label><input type="checkbox" id="s-sound"> Sound (purr, meow)</label>
+    <label><input type="checkbox" id="s-hats"> Always a holiday hat (in season)</label>
+    <select id="s-date">
+      <option value="auto">Date: real</option>
+      <option value="oct">Date: October 28 (witch hats)</option>
+      <option value="dec">Date: December 22 (santa hats)</option>
+      <option value="sat">Date: Saturday (more naps)</option>
+      <option value="night">Time: 23:00 (zoomies)</option>
+      <option value="morn">Time: 06:00 (yawns)</option>
+    </select>
+    <h2>Spawn</h2>
+    <select id="p-coat"><option value="">coat: any</option><option>orange</option><option>gray</option><option>tuxedo</option><option>calico</option><option>black</option></select>
+    <select id="p-pers"><option value="">personality: any</option><option>sleepy</option><option>curious</option><option>zoomies</option></select>
+    <select id="p-var"><option value="">variant: none</option><option>loaf</option><option>liquid</option></select>
+    <select id="p-hat"><option value="">Buster's hat: random</option></select>
+    <div class="grid">
+      <button class="btn" id="b-spawn">Spawn</button>
+      <button class="btn" id="b-kitten">Spawn kitten</button>
+      <button class="btn" id="b-buster">Spawn Buster</button>
+      <button class="btn" id="b-three">Spawn 3</button>
+      <button class="btn" id="b-clear">Clear cats</button>
+      <button class="btn" id="b-nap">Nap on selected</button>
+      <button class="btn" id="b-wake">Wake sleepers</button>
+      <button class="btn" id="b-hint">Reset hint</button>
+      <button class="btn" id="b-sheet">Sprite sheet</button>
+    </div>
+    <h2>Card (selected)</h2>
+    <select id="c-sel"></select>
+    <select id="c-lane"><option value="ready">to Ready</option><option value="in_flight">to In flight</option><option value="waiting_on_me">to Waiting on me</option><option value="done">to Done</option></select>
+    <div class="grid">
+      <button class="btn" data-ev="move">card:moved</button>
+      <button class="btn" data-ev="created">card:created</button>
+      <button class="btn" data-ev="deleted">card:deleted</button>
+      <button class="btn" data-ev="drag">dragstart + end</button>
+      <button class="btn" data-ev="open">card:opened</button>
+      <button class="btn" data-ev="close">card:closed</button>
+      <button class="btn" data-ev="reorder">reorder (moved)</button>
+      <button class="btn" data-ev="landed">card:landed</button>
+    </div>
+    <h2>Events</h2>
+    <div class="grid">
+      <button class="btn" data-ev="agent:started">agent:started</button>
+      <button class="btn" data-ev="agent:note">agent:note</button>
+      <button class="btn" data-ev="verify:passed">verify:passed</button>
+      <button class="btn" data-ev="verify:failed">verify:failed</button>
+      <button class="btn" data-ev="decision:answered">decision:answered</button>
+      <button class="btn" data-ev="badge:blocked">badge:blocked</button>
+      <button class="btn" data-ev="worktree:leftover">worktree:leftover</button>
+      <button class="btn" data-ev="orchestrator:disconnected">orch disconnected</button>
+      <button class="btn" data-ev="orchestrator:connected">orch connected</button>
+      <button class="btn" data-ev="lane:empty">lane:empty</button>
+      <button class="btn" data-ev="layout:changed">layout:changed</button>
+      <button class="btn" data-ev="refill">refill lanes</button>
+    </div>
+    <h2>Easter eggs</h2>
+    <div class="grid">
+      <button class="btn" id="e-konami">Konami code</button>
+      <button class="btn" id="e-box">Box (?)</button>
+      <button class="btn" id="e-mouse">Mouse toy</button>
+      <button class="btn" id="e-chorus">Chorus</button>
+      <button class="btn" id="e-party">Party hat</button>
+    </div>
+    <p class="stat">Laser: hold Shift over a gutter.</p>
+    <h2>Frame cost</h2>
+    <div class="stat" id="stats">-</div>
+    <h2>Log</h2>
+    <div class="stat" id="log"></div>
+  </aside>
+</main>
+<div id="drawer"><strong id="dtitle">Card</strong><p class="ask">Detail drawer (open). Cats must stay out of this.</p></div>
+<div id="sheet"><canvas id="sheetc" width="900" height="420"></canvas></div>
+<canvas id="cats" aria-hidden="true"></canvas>
+
+<script type="module">
+import { createCats, renderSpriteSheet, catKit, fxPath, MOTION, GROOM_SEQ, RAINBOW_TRAIL, BUSTER_HATS } from './cats.js';
+
+const Q = new URLSearchParams(location.search);
+if (Q.has('showcase')) runShowcase(); else runDemo();
+
+function runDemo() {
+  const LANES = [['ready', 'Ready'], ['in_flight', 'In flight'], ['waiting_on_me', 'Waiting on me'], ['done', 'Done']];
+  const seed = [
+    ['c1', 'ready', 'Add retry with backoff to the webhook sender', { age: '2h', cost: '$0.00' }],
+    ['c2', 'ready', 'Document the CLI exit codes', { age: '3h', draft: true }],
+    ['c3', 'ready', 'Fix flaky sidebar test on Windows', { age: '1d', cost: '$0.00' }],
+    ['c4', 'ready', 'Upgrade golang.org/x/sys to the latest minor', { age: '1d', draft: true }],
+    ['c5', 'ready', 'Trim the startup banner', { age: '2d' }],
+    ['c17', 'ready', 'Add a dry-run flag to the worktree sweep', { age: '2d', cost: '$0.00' }],
+    ['c18', 'ready', 'Show card age in the drawer header', { age: '3d', draft: true }],
+    ['c6', 'in_flight', 'Migrate board.json writer to atomic rename', { chip: 'opus 5.5 · 4m12 · verifying', note: 'Running go test ./... after the rename change', pct: 72, badge: 'verifying' }],
+    ['c7', 'in_flight', 'Card chat: pin the composer to the drawer bottom', { chip: 'sonnet 5.5 · 1m40 · editing', note: 'Editing drawer.css and chat.js', pct: 30 }],
+    ['c8', 'waiting_on_me', 'Pick a name for the CLI subcommand', { ask: 'Two options: board or kanban. Which one?', decision: ['board', 'kanban'] }],
+    ['c9', 'waiting_on_me', 'Landing plan for worktree sweep', { ask: 'Agent blocked: needs your call on merge order.', badge: 'blocked' }],
+    ['c10', 'waiting_on_me', 'Review the landing summary', { ask: 'Verify passed. Ready to land.' }],
+    ['c11', 'done', 'Scaffold audit rejects placeholder bodies', { cost: '$1.42' }],
+    ['c12', 'done', 'Bootstrap reads orchestration.md first', { cost: '$0.88' }],
+    ['c13', 'done', 'Worktree sweep and landing rules', { cost: '$2.10' }],
+    ['c14', 'done', 'Add --verify to the installer', { cost: '$0.61' }],
+    ['c15', 'done', 'Fix Windows path handling in secret scan', { cost: '$0.47' }],
+    ['c16', 'done', 'Pin Go toolchain version', { cost: '$0.12' }],
+  ];
+  const cards = new Map(seed.map(([id, lane, title, o]) => [id, { id, lane, title, o }]));
+  let nextCard = 20, selected = 'c11', openId = null;
+
+  const boardEl = document.getElementById('board');
+  const panelEl = document.getElementById('panel');
+  const hdrEl = document.getElementById('hdr');
+  const drawerEl = document.getElementById('drawer');
+  const sheetEl = document.getElementById('sheet');
+  const logEl = document.getElementById('log');
+  const laneEls = {};
+
+  function laneBody(lane) { return laneEls[lane].querySelector('.lane-body'); }
+  function buildBoard() {
+    for (const [lane, label] of LANES) {
+      const el = document.createElement('section');
+      el.className = 'lane'; el.dataset.lane = lane;
+      el.innerHTML = `<div class="lane-head"><span class="lane-title">${label}<span class="n"></span></span></div><div class="lane-body"></div>`;
+      boardEl.appendChild(el);
+      laneEls[lane] = el;
+      const body = el.querySelector('.lane-body');
+      body.addEventListener('dragover', (e) => { e.preventDefault(); });
+      body.addEventListener('drop', (e) => onDrop(e, lane, body));
+    }
+  }
+  function cardEl(k) {
+    const o = k.o || {}, el = document.createElement('div');
+    el.className = 'card' + (k.lane === 'done' ? ' done' : '') + (k.id === selected ? ' sel' : '');
+    el.dataset.id = k.id; el.draggable = true;
+    const t = `<div class="title">${k.title}</div>`;
+    if (k.lane === 'done') el.innerHTML = `${t}<span class="cost">${o.cost || '$0.00'}</span>`;
+    else if (k.lane === 'ready') el.innerHTML = `${t}<div class="meta">${o.age || 'now'}${o.cost ? ' · ' + o.cost : ''}</div>${o.draft ? '<span class="badge">draft</span>' : ''}<div class="row"><button class="btn" tabindex="-1">${o.draft ? 'Mark ready' : '⋯'}</button></div>`;
+    else if (k.lane === 'in_flight') el.innerHTML = `<span class="caret">▾</span>${t}<div class="chip"><span class="live"></span>${o.chip || 'agent'}</div><div class="note">${o.note || ''}</div><div class="row"><button class="btn" tabindex="-1">■ Stop</button><button class="btn" tabindex="-1">Chat</button></div><div class="hair"><i style="width:${o.pct || 10}%"></i></div>`;
+    else el.innerHTML = `${t}<div class="ask">${o.ask || ''}</div>${o.badge ? `<span class="badge ${o.badge}">${o.badge}</span>` : ''}${o.decision ? `<div class="row">${o.decision.map((d) => `<button class="btn" data-answer="${d}" tabindex="-1">${d}</button>`).join('')}</div>` : ''}`;
+    el.addEventListener('click', (e) => {
+      if (e.target.dataset.answer) { fire('decision:answered', { id: k.id }); return; }
+      select(k.id);
+    });
+    el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', k.id); el.classList.add('dragging'); fire('card:dragstart', { id: k.id }); });
+    el.addEventListener('dragend', () => { el.classList.remove('dragging'); fire('card:dragend', { id: k.id }); });
+    return el;
+  }
+  const order = (lane) => [...laneBody(lane).children].map((e) => e.dataset.id);
+  function renderAll(keepOrder) {
+    const keep = {};
+    if (keepOrder) for (const [l] of LANES) keep[l] = order(l);
+    for (const [lane] of LANES) laneBody(lane).replaceChildren();
+    for (const [lane] of LANES) {
+      const ids = (keep[lane] || []).filter((id) => cards.get(id) && cards.get(id).lane === lane);
+      for (const k of cards.values()) if (k.lane === lane && !ids.includes(k.id)) ids.push(k.id);
+      for (const id of ids) laneBody(lane).appendChild(cardEl(cards.get(id)));
+      laneEls[lane].querySelector('.n').textContent = ids.length ? ' ' + ids.length : '';
+    }
+    const sel = document.getElementById('c-sel');
+    sel.innerHTML = [...cards.values()].map((k) => `<option value="${k.id}">${k.id} (${k.lane}) ${k.title.slice(0, 22)}</option>`).join('');
+    if (cards.has(selected)) sel.value = selected;
+  }
+  function select(id) { selected = id; document.getElementById('c-sel').value = id; document.querySelectorAll('.card').forEach((e) => e.classList.toggle('sel', e.dataset.id === id)); }
+  function onDrop(e, lane, body) {
+    e.preventDefault();
+    const id = e.dataTransfer.getData('text/plain'), k = cards.get(id);
+    if (!k) return;
+    const from = k.lane;
+    const over = [...body.children].find((c) => c.dataset.id !== id && e.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2);
+    k.lane = lane;
+    renderAll(true);
+    const el = body.querySelector(`[data-id="${id}"]`);
+    body.insertBefore(el, over ? body.querySelector(`[data-id="${over.dataset.id}"]`) : null);
+    fire('card:moved', { id, from, to: lane, cause: from === lane ? 'reorder' : 'user' });
+    fire('layout:changed');
+  }
+
+  // event bus between the demo and the cats adapter
+  const subs = new Set();
+  function fire(ev, payload) {
+    log(ev + (payload && payload.id ? ' ' + payload.id : ''));
+    for (const f of subs) f(ev, payload || {});
+  }
+  function log(t) { logEl.textContent = (t + '\n' + logEl.textContent).split('\n').slice(0, 7).join('\n'); }
+
+  const rectEl = (el) => el.getBoundingClientRect();
+  const adapter = {
+    getCards: () => [...document.querySelectorAll('.card')].map((el) => ({ id: el.dataset.id, lane: cards.get(el.dataset.id).lane, el, rect: rectEl(el) })),
+    getLanes: () => Object.entries(laneEls).map(([lane, el]) => ({ lane, rect: rectEl(el) })),
+    getAvoidRects: () => {
+      const out = [rectEl(hdrEl), rectEl(panelEl)];
+      document.querySelectorAll('.btn, .chip, .badge, .caret, .lane-title, .warnchip:not([hidden]), .hair').forEach((el) => { if (!panelEl.contains(el)) out.push(rectEl(el)); });
+      document.querySelectorAll('.card').forEach((el) => { if (cards.get(el.dataset.id).lane === 'waiting_on_me') out.push(rectEl(el)); });
+      if (drawerEl.classList.contains('open')) out.push(rectEl(drawerEl));
+      if (sheetEl.classList.contains('open')) out.push(rectEl(sheetEl));
+      return out;
+    },
+    subscribe: (fn) => { subs.add(fn); return () => subs.delete(fn); },
+  };
+
+  let dateMode = 'auto';
+  const nowFn = () => {
+    const d = new Date();
+    if (dateMode === 'oct') return new Date(d.getFullYear(), 9, 28, 14, 0);
+    if (dateMode === 'dec') return new Date(d.getFullYear(), 11, 22, 14, 0);
+    if (dateMode === 'sat') { const x = new Date(d); x.setDate(x.getDate() + ((6 - x.getDay() + 7) % 7)); return x; }
+    if (dateMode === 'night') { d.setHours(23, 0); return d; }
+    if (dateMode === 'morn') { d.setHours(6, 5); return d; }
+    return d;
+  };
+
+  buildBoard();
+  renderAll(false);
+  const canvas = document.getElementById('cats');
+  const cats = createCats({
+    canvas, board: adapter, now: nowFn,
+    settings: { enabled: true, calm: false, sound: false },
+    roster: [],
+    onRosterChange: (r) => log('roster ' + r.map((x) => `${x.name}:${x.coat}`).join(',')),
+  });
+  window.cats = cats; window.fireEvent = fire; window.demo = { cards, select, renderAll };
+  // staged, frozen cats for screenshots: ?catscene=nap|walk|climb|mixed&catframe=N[&cathat=witch|santa|party]
+  if (Q.has('catscene')) cats.scene(Q.get('catscene'), { frame: Q.get('catframe'), hat: Q.get('cathat') });
+
+  const $ = (id) => document.getElementById(id);
+  $('s-enabled').onchange = (e) => cats.setEnabled(e.target.checked);
+  $('s-theme').onchange = (e) => { const t = e.target.checked ? 'dark' : 'light'; document.documentElement.dataset.theme = t; cats.setTheme(t); };
+  $('s-reduced').onchange = (e) => cats.setReducedMotion(e.target.checked ? true : null);
+  $('s-calm').onchange = (e) => cats.setCalm(e.target.checked);
+  $('s-sound').onchange = (e) => cats.setSound(e.target.checked);
+  $('s-date').onchange = (e) => { dateMode = e.target.value; };
+  $('s-hats').onchange = (e) => cats.setHolidayHats(e.target.checked ? 'force' : 'auto');
+  $('b-spawn').onclick = () => cats.spawn({ coat: $('p-coat').value || undefined, personality: $('p-pers').value || undefined, variant: $('p-var').value || undefined });
+  $('b-kitten').onclick = () => { const a = cats.debug().cats.find((c) => !c.kitten); cats.spawn({ kitten: true, leader: a ? a.id : undefined }); };
+  for (const h of BUSTER_HATS) $('p-hat').add(new Option(h, h));
+  $('b-buster').onclick = () => cats.spawn({ buster: true, hat: $('p-hat').value || undefined });
+  $('b-three').onclick = () => { for (let i = 0; i < 3; i++) cats.spawn({ noKitten: true }); };
+  $('b-clear').onclick = () => cats.clear();
+  $('b-nap').onclick = () => cats.trigger('nap', $('c-sel').value);
+  $('b-wake').onclick = () => cats.trigger('wake');
+  $('b-hint').onclick = () => { try { localStorage.removeItem('kanban.cats.hint'); localStorage.removeItem('kanban.cats.mouse'); } catch {} log('hint reset (reload)'); };
+  $('b-sheet').onclick = () => { sheetEl.classList.toggle('open'); if (sheetEl.classList.contains('open')) renderSpriteSheet($('sheetc'), { theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', scale: 5 }); fire('layout:changed'); };
+  $('e-konami').onclick = () => { for (const k of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) document.dispatchEvent(new KeyboardEvent('keydown', { key: k })); };
+  $('e-box').onclick = () => cats.trigger('box');
+  $('e-mouse').onclick = () => cats.trigger('mouse');
+  $('e-chorus').onclick = () => cats.trigger('chorus');
+  $('e-party').onclick = () => cats.trigger('party');
+  $('c-sel').onchange = (e) => select(e.target.value);
+
+  function moveSel(to, cause = 'user') {
+    const k = cards.get(selected);
+    if (!k) return;
+    const from = k.lane;
+    k.lane = to;
+    renderAll(true);
+    fire('card:moved', { id: k.id, from, to, cause });
+    fire('layout:changed');
+  }
+  document.querySelectorAll('[data-ev]').forEach((b) => b.addEventListener('click', () => {
+    const ev = b.dataset.ev, id = selected, k = cards.get(id);
+    switch (ev) {
+      case 'move': moveSel($('c-lane').value); break;
+      case 'reorder': {
+        const body = laneBody(k.lane), el = body.querySelector(`[data-id="${id}"]`);
+        if (el && el.previousElementSibling) body.insertBefore(el, el.previousElementSibling); else if (el && el.nextElementSibling) body.insertBefore(el.nextElementSibling, el);
+        fire('card:moved', { id, from: k.lane, to: k.lane, cause: 'reorder' }); fire('layout:changed'); break;
+      }
+      case 'created': {
+        const nid = 'c' + nextCard++;
+        cards.set(nid, { id: nid, lane: 'ready', title: 'Fresh card number ' + (nextCard - 1), o: { age: 'now', draft: true } });
+        renderAll(true); select(nid); fire('card:created', { id: nid }); fire('layout:changed'); break;
+      }
+      case 'deleted': cards.delete(id); renderAll(true); selected = [...cards.keys()][0]; select(selected); fire('card:deleted', { id }); fire('layout:changed'); break;
+      case 'drag': fire('card:dragstart', { id }); setTimeout(() => fire('card:dragend', { id }), 2500); break;
+      case 'open': openId = id; drawerEl.classList.add('open'); $('dtitle').textContent = k.title; fire('card:opened', { id }); fire('layout:changed'); break;
+      case 'close': drawerEl.classList.remove('open'); fire('card:closed', { id: openId }); fire('layout:changed'); break;
+      case 'landed': moveSel('done', 'landed'); fire('card:landed', { id }); break;
+      case 'lane:empty': {
+        const lane = $('c-lane').value;
+        for (const c of [...cards.values()]) if (c.lane === lane) cards.delete(c.id);
+        renderAll(true); selected = [...cards.keys()][0]; select(selected); fire('layout:changed'); fire('lane:empty', { lane }); break;
+      }
+      case 'refill': {
+        cards.clear(); for (const [i, l, t, o] of seed) cards.set(i, { id: i, lane: l, title: t, o });
+        selected = 'c11'; renderAll(false); fire('layout:changed'); break;
+      }
+      case 'worktree:leftover': { const w = $('wt'); w.hidden = false; fire(ev, { count: 2, rect: rectEl(w) }); fire('layout:changed'); break; }
+      case 'orchestrator:disconnected': $('odot').classList.add('off'); $('otxt').textContent = 'orchestrator disconnected'; fire(ev); break;
+      case 'orchestrator:connected': $('odot').classList.remove('off'); $('otxt').textContent = 'orchestrator connected'; fire(ev); break;
+      default: fire(ev, { id });
+    }
+  }));
+
+  // live frame cost readout
+  setInterval(() => {
+    const s = cats.stats(), d = cats.debug();
+    $('stats').textContent = `cats ${d.cats.length}  frames ${s.frames}\navg ${s.avgMs} ms  p95 ${s.p95Ms} ms\nmax ${s.maxMs} ms${s.throttled ? '  (30fps)' : ''}\nstill ${d.still}`;
+  }, 500);
+}
+
+// Showcase: ?showcase=<part>&theme=light|dark[&frame=N][&seed=S]
+// Every frame of each pose as a static strip, then each pose looping, at display scale and 2x.
+// Nothing but sprites on a card-coloured panel. Loops freeze on loop frame N with &frame=N.
+function runShowcase() {
+  const part = Math.max(1, Math.min(8, parseInt(Q.get('showcase'), 10) || 1));
+  const theme = Q.get('theme') === 'dark' ? 'dark' : 'light';
+  const frozen = Q.has('frame') ? Math.max(0, parseInt(Q.get('frame'), 10) || 0) : null;
+  let seed = (parseInt(Q.get('seed'), 10) || 1) >>> 0;
+  const rnd = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const T = theme === 'dark'
+    ? { page: '#101216', card: '#1c2027', border: '#2a2f38', lane: '#16191f', muted: '#8b93a1' }
+    : { page: '#f6f7f9', card: '#ffffff', border: '#e2e5ea', lane: '#eef0f3', muted: '#6b7280' };
+  document.title = 'Showcase';
+  document.documentElement.dataset.theme = theme;
+  document.body.replaceChildren();
+  document.body.style.cssText = `display:block;overflow:auto;height:auto;min-height:100%;background:${T.page}`;
+  const dpr = window.devicePixelRatio || 1;
+  const SCALES = [2, 4]; // css px per sprite pixel: display scale, then 2x
+  const kits = new Map(SCALES.map((c) => [c, catKit({ theme, k: Math.round(c * dpr) })]));
+  const EYES = { orange: 'g', gray: 'g', tuxedo: 'g', calico: 'y', black: 'y' };
+  const COATS = ['orange', 'gray', 'tuxedo', 'calico', 'black'];
+  const el = (tag, css) => { const e = document.createElement(tag); if (css) e.style.cssText = css; return e; };
+  const panel = el('div', `background:${T.card};border:1px solid ${T.border};border-radius:10px;padding:28px;margin:24px;display:flex;flex-direction:column;gap:22px`);
+  document.body.appendChild(panel);
+
+  const unit = Math.round(SCALES[0] * dpr) / dpr; // css px per sprite pixel at display scale
+  const G = showcaseGroups(part, COATS, EYES, T, dpr, unit);
+  // canvas helper: cells share one ground line
+  // cells share one ground line and one anchor column, so frames line up like on the board
+  function cellBox(kit, cells) {
+    let up = 0, down = 0, l = 0, r = 0;
+    for (const c of cells) {
+      const f = kit.frame(c.spec, c.coat, c.eye, c.flip);
+      up = Math.max(up, f.gy); down = Math.max(down, f.h - f.gy); l = Math.max(l, f.ax); r = Math.max(r, f.w - f.ax);
+    }
+    return { up, down, l, w: l + r };
+  }
+  // sizes in sprite pixels; k device pixels per sprite pixel keeps every pixel crisp
+  function makeCanvas(wsp, hsp, k) {
+    const cv = el('canvas', `width:${(wsp * k) / dpr}px;height:${(hsp * k) / dpr}px;image-rendering:pixelated;display:block`);
+    cv.width = wsp * k; cv.height = hsp * k;
+    const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+    return { cv, x };
+  }
+  const loops = [];
+  for (const grp of G) {
+    for (const scale of SCALES) {
+      const kit = kits.get(scale), k = Math.round(scale * dpr);
+      const row = el('div', 'display:flex;flex-wrap:wrap;gap:18px 30px;align-items:flex-end');
+      for (const set of grp.strips) {
+        const box = cellBox(kit, set);
+        const gap = 6;
+        const { cv, x } = makeCanvas(set.length * (box.w + gap), box.up + box.down, k);
+        set.forEach((c, i) => {
+          const f = kit.frame(c.spec, c.coat, c.eye, c.flip);
+          const left = i * (box.w + gap) + box.l - f.ax;
+          x.drawImage(f.cv, left * k, (box.up - f.gy) * k);
+        });
+        row.appendChild(cv);
+      }
+      panel.appendChild(row);
+    }
+    for (const scale of SCALES) {
+      const kit = kits.get(scale), k = Math.round(scale * dpr);
+      const row = el('div', 'display:flex;flex-wrap:wrap;gap:18px 30px;align-items:flex-end');
+      for (const L of grp.loops) {
+        if (L.custom) {
+          const { cv, x } = makeCanvas(L.custom.w, L.custom.h, k);
+          loops.push({ L, kit, k, x, cv });
+          row.appendChild(cv);
+          continue;
+        }
+        if (L.script) {
+          const { cv, x } = makeCanvas(L.scene.w, L.scene.h, k);
+          loops.push({ L, kit, k, x, cv });
+          row.appendChild(cv);
+          continue;
+        }
+        const specs = L.move ? Array.from({ length: L.move.frames }, (_, f) => ({ p: L.move.pose, f })) : L.seq.map((s) => s.spec);
+        const box = cellBox(kit, specs.map((spec) => ({ ...L, spec: { ...spec, ...L.acc } })));
+        const trackW = L.move ? L.move.track : 0;
+        let wCells = box.w + trackW, up = box.up, down = box.down;
+        if (L.stage) { wCells = Math.max(wCells, L.stage.w + 8); up += L.stage.room || 0; down = Math.max(down, L.stage.h + 4); box.l = L.flip ? 4 + L.stage.inset : 4 + L.stage.w - L.stage.inset; }
+        const { cv, x } = makeCanvas(wCells, up + down, k);
+        box.up = up;
+        loops.push({ L, kit, k, x, cv, box, wCells, total: L.seq ? L.seq.reduce((a, s) => a + s.ms, 0) : 0 });
+        row.appendChild(cv);
+      }
+      panel.appendChild(row);
+    }
+  }
+  // moving loops travel a track at the board's real speed; like the board, the leg frame comes
+  // from the distance travelled in whole sprite pixels, so a planted paw never slides
+  function drawLoop(o, t) {
+    const { L, kit, k, x, cv, box } = o;
+    if (L.custom) {
+      // custom scenes draw several sprites; &frame=N freezes at N tenths of a second
+      x.clearRect(0, 0, cv.width, cv.height);
+      const W = L.custom.w, flip = L.flip;
+      const put = (f, ax, ay) => x.drawImage(f.cv, ((flip ? W - 1 - ax : ax) - f.ax) * k, (ay - f.gy) * k);
+      const cat = (spec, ax, ay, o2 = {}) => { const f = kit.frame({ ...spec, ...L.acc }, o2.coat || L.coat, o2.eye || L.eye, o2.flip ? !flip : flip); put(f, ax, ay); return f; };
+      const fxAt = (name, sx, sy, a = 1, fl = false) => { const g = kit.fx(name, fl !== flip); x.globalAlpha = a; x.drawImage(g.cv, (flip ? W - sx - g.w : sx) * k, sy * k); x.globalAlpha = 1; return g; };
+      const rect = (col, sx, sy, w, h) => { x.fillStyle = col; x.fillRect((flip ? W - sx - w : sx) * k, sy * k, w * k, h * k); };
+      L.custom.draw({ t: frozen !== null ? frozen / 10 : t / 1000, cat, fxAt, rect, x, k, flip, W });
+      return;
+    }
+    if (L.script) {
+      // scripted scenes: &frame=N freezes at N tenths of a second
+      const S = L.script(frozen !== null ? frozen / 10 : t / 1000);
+      const flip = L.flip ? !S.flip : !!S.flip, f = kit.frame({ ...S.spec, ...L.acc }, L.coat, L.eye, flip);
+      x.clearRect(0, 0, cv.width, cv.height);
+      L.scene.draw(x, k, L.flip, S.cardDx || 0);
+      const ax = L.flip ? L.scene.w - 1 - S.x : S.x;
+      x.drawImage(f.cv, (ax - f.ax) * k, (S.y - f.gy) * k);
+      if (S.bang) { const g = kit.fx('bang'); x.drawImage(g.cv, (ax - f.ax + f.hx - 2) * k, (S.y - f.gy + f.hy - 10) * k); }
+      return;
+    }
+    let spec, off = 0;
+    if (L.move) {
+      const M = L.move;
+      const n = frozen !== null ? frozen * M.step : Math.floor((t / 1000) * (M.speed / unit));
+      const p = n % M.track;
+      spec = { p: M.pose, f: Math.floor(n / M.step) % M.frames };
+      off = L.flip ? p : M.track - p;
+    } else {
+      let i = 0;
+      if (frozen !== null) i = frozen % L.seq.length;
+      else { let m = t % o.total; while (m >= L.seq[i].ms) { m -= L.seq[i].ms; i++; } }
+      spec = L.seq[i].spec;
+    }
+    const f = kit.frame({ ...spec, ...L.acc }, L.coat, L.eye, L.flip);
+    x.clearRect(0, 0, cv.width, cv.height);
+    if (L.stage && !L.stage.bare) drawStage(x, k, o.wCells, box.up, L.stage);
+    const fl = off + box.l - f.ax, ft = box.up - f.gy;
+    // the purr shiver: one css pixel side to side, as on the board
+    const sh = L.shiver && (frozen !== null ? frozen % 2 : Math.floor(t / 111) % 2) ? Math.round(dpr) : 0;
+    x.drawImage(f.cv, fl * k + sh, ft * k);
+    if (L.emit) {
+      // particles spawn every E.every seconds from the crown, as on the board
+      const E = L.emit, now = frozen !== null ? frozen * 0.5 : t / 1000;
+      for (let n = Math.floor(now / E.every); n >= 0 && n > now / E.every - E.life / E.every - 1; n--) {
+        const age = now - n * E.every;
+        if (age < 0 || age > E.life) continue;
+        const p = fxPath(E.kind, age, E.life), g = kit.fx(p.name);
+        x.globalAlpha = p.a;
+        // offsets run toward the face, so particles clear the cat's back
+        const fwd = L.flip ? 1 : -1, zx = fl + f.hx + fwd * (E.dx + p.x);
+        x.drawImage(g.cv, (fwd < 0 ? zx - g.w + 1 : zx) * k, (ft + f.hy + E.dy + p.y - g.h) * k);
+        x.globalAlpha = 1;
+      }
+    }
+  }
+  // a card on lane colour, its top edge on the cat's ground line
+  function drawStage(x, k, wsp, groundRow, S) {
+    x.fillStyle = T.lane; x.fillRect(0, 0, wsp * k, x.canvas.height);
+    const r = Math.round(8 * dpr), L0 = 4 * k, top = groundRow * k, W = S.w * k, H = S.h * k + r;
+    x.fillStyle = T.border; x.beginPath(); x.roundRect(L0, top, W, H, r); x.fill();
+    x.fillStyle = T.card; x.beginPath(); x.roundRect(L0 + Math.round(dpr), top + Math.round(dpr), W - 2 * Math.round(dpr), H - 2 * Math.round(dpr), Math.max(0, r - 1)); x.fill();
+    x.fillStyle = T.border;
+    const bar = Math.max(2, Math.round(5 * dpr));
+    x.fillRect(L0 + Math.round(12 * dpr), top + Math.round(12 * dpr), Math.round(W * 0.55), bar);
+    x.fillRect(L0 + Math.round(12 * dpr), top + Math.round(24 * dpr), Math.round(W * 0.3), bar);
+  }
+  const t0 = performance.now();
+  // rAF timestamps can predate t0 by a frame
+  const tick = (now) => { for (const o of loops) drawLoop(o, Math.max(0, now - t0)); if (frozen === null) requestAnimationFrame(tick); };
+  tick(t0);
+  void rnd;
+}
+
+// The climb scene: a lane with one card, the cat on the floor outside the card's side.
+// Sprite-pixel coordinates; WX is the card's side, TY its top, FY the floor.
+function climbScene(T, dpr) {
+  const W = 124, H = 104, WX = 72, TY = 36, FY = 100, CH = 34;
+  return {
+    w: W, h: H, WX, TY, FY, CH,
+    draw(x, k, mirror, cardDx = 0) {
+      const X = (v, w) => (mirror ? (W - v - w - cardDx) * k : (v + cardDx) * k);
+      x.fillStyle = T.card; x.fillRect(0, 0, W * k, H * k);
+      const lane = [0, WX + 4], LX = (v, w) => (mirror ? (W - v - w) * k : v * k);
+      x.fillStyle = T.lane; x.beginPath(); x.roundRect(LX(lane[0], lane[1]), 4 * k, lane[1] * k, (FY - 4) * k, Math.round(10 * dpr)); x.fill();
+      const r = Math.round(8 * dpr);
+      x.fillStyle = T.border; x.beginPath(); x.roundRect(X(8, WX - 8), TY * k, (WX - 8) * k, CH * k, r); x.fill();
+      x.fillStyle = T.card; x.beginPath(); x.roundRect(X(8, WX - 8) + Math.round(dpr), TY * k + Math.round(dpr), (WX - 8) * k - 2 * Math.round(dpr), CH * k - 2 * Math.round(dpr), r - 1); x.fill();
+      x.fillStyle = T.border;
+      x.fillRect(X(13, 30), (TY + 6) * k, 30 * k, Math.max(2, Math.round(4 * dpr)));
+      x.fillRect(X(13, 18), (TY + 12) * k, 18 * k, Math.max(2, Math.round(4 * dpr)));
+      x.fillRect(0, FY * k, W * k, Math.max(1, Math.round(dpr)));
+      void LX;
+    },
+  };
+}
+// The whole approach the board uses: walk up, crouch, leap to the card's side, hold, climb paw
+// over paw, pull up, sit, back over the edge, climb down, let go, land, walk off.
+function climbScript(S, unit) {
+  const M = MOTION, { WX, TY, FY } = S, sp = (v) => v / unit;
+  // grip on the card: hind paws level with its bottom edge, front paws on its side
+  const below = 14, yc = TY + S.CH - below, y0 = FY - 10, x0 = 84 - 8;
+  const leapD = Math.min(0.55, Math.max(0.3, 0.26 + ((y0 - yc) * unit) / 500));
+  const legs = [
+    { d: 30 / sp(M.walk), at: (u, s) => { const n = Math.floor(s * sp(M.walk)); return { spec: { p: 'walk', f: n % 8 }, x: 114 - n, y: FY }; } },
+    { d: M.crouch, at: () => ({ spec: { p: 'crouch' }, x: 84, y: FY }) },
+    { d: leapD, at: (u) => ({ spec: { p: u < 0.5 ? 'leap0' : 'leap1' }, x: Math.round(x0 + (WX - x0) * u), y: Math.round(y0 + (yc - y0) * (1 - (1 - u) * (1 - u))) }) },
+    { d: M.cling, at: () => ({ spec: { p: 'cling' }, x: WX, y: yc }) },
+    { d: (yc - TY) / sp(M.climb), at: (u, s) => { const q = Math.min(yc - TY, Math.floor(s * sp(M.climb) / 2) * 2); return { spec: { p: 'climb', f: (q / 2) % 4 }, x: WX, y: yc - q }; } },
+    { d: M.pull, at: () => ({ spec: { p: 'pull0' }, x: WX, y: TY }) },
+    { d: M.pull, at: () => ({ spec: { p: 'pull1' }, x: WX, y: TY }) },
+    { d: M.pull, at: () => ({ spec: { p: 'pull2' }, x: WX, y: TY }) },
+    { d: 0.5, at: () => ({ spec: { p: 'stand' }, x: WX - 9, y: TY }) },
+    { d: 1.8, at: (u) => ({ spec: { p: 'sit', h: u > 0.55 && u < 0.62 ? 'blink' : undefined }, x: WX - 9, y: TY }) },
+    { d: 0.4, at: () => ({ spec: { p: 'stand' }, x: WX - 9, y: TY }) },
+    { d: M.pull, at: () => ({ spec: { p: 'pull2' }, x: WX, y: TY }) },
+    { d: M.pull, at: () => ({ spec: { p: 'pull1' }, x: WX, y: TY }) },
+    { d: M.pull, at: () => ({ spec: { p: 'pull0' }, x: WX, y: TY }) },
+    { d: (yc - TY) / sp(M.down), at: (u, s) => { const q = Math.min(yc - TY, Math.floor(s * sp(M.down) / 2) * 2); return { spec: { p: 'climb', f: ((4 - ((q / 2) % 4)) % 4) }, x: WX, y: TY + q }; } },
+    { d: Math.sqrt((2 * (FY - yc - below)) / sp(M.gravity)), at: (u, s) => ({ spec: { p: 'fall' }, x: WX + 7, y: Math.min(FY, Math.round(yc + below + 0.5 * sp(M.gravity) * s * s)) }) },
+    { d: M.land, at: () => ({ spec: { p: 'crouch' }, x: WX + 7, y: FY }) },
+    { d: 0.5, at: () => ({ spec: { p: 'stand' }, x: WX + 7, y: FY }) },
+    { d: (114 - WX - 7) / sp(M.walk), at: (u, s) => { const n = Math.floor(s * sp(M.walk)); return { spec: { p: 'walk', f: n % 8 }, x: WX + 7 + n, y: FY, flip: true }; } },
+  ];
+  const total = legs.reduce((a, l) => a + l.d, 0);
+  return (t) => {
+    let s = t % total;
+    for (const l of legs) { if (s < l.d) return l.at(s / l.d, s); s -= l.d; }
+    return legs[0].at(0, 0);
+  };
+}
+
+// Startled off a card: asleep on the corner, the card jolts, the cat puffs up with a red !,
+// hops just past the card's side, drops straight to the floor, lands, runs off, sulks.
+function startleScript(S, unit) {
+  const M = MOTION, { WX, TY, FY } = S, sp = (v) => v / unit;
+  const x0 = WX - 9, xs = WX + 7, vx = sp(70), vy0 = -sp(55), g = sp(M.gravity);
+  const tOut = (xs - x0) / vx;
+  let tFall = 0.05;
+  while (TY + vy0 * tFall + 0.5 * g * tFall * tFall < FY) tFall += 0.005;
+  const run = 22;
+  const legs = [
+    { d: 3.2, at: (u, s) => ({ spec: { p: 'sleep', f: Math.floor(s / 1.6) % 2 }, x: x0, y: TY }) },
+    { d: 0.45, at: (u, s) => ({ spec: { p: 'startle', f: Math.floor(s * 10) % 2, h: 'wide' }, x: x0, y: TY - (s < 0.15 ? 2 : 0), cardDx: -3, bang: s < 0.3 || Math.floor(s * 14) % 2 === 0 }) },
+    { d: tFall, at: (u, s) => ({ spec: { p: 'fall', h: 'wide' }, x: Math.round(x0 + Math.min(xs - x0, vx * s)), y: Math.min(FY, Math.round(TY + vy0 * s + 0.5 * g * s * s)), cardDx: -3, flip: true }) },
+    { d: M.land, at: () => ({ spec: { p: 'crouch', h: 'wide' }, x: xs, y: FY, cardDx: -3, flip: true }) },
+    { d: run / sp(M.flee), at: (u, s) => { const n = Math.floor(s * sp(M.flee)); return { spec: { p: 'run', f: Math.floor(n / 3) % 4, h: 'wide' }, x: xs + n, y: FY, cardDx: -3, flip: true }; } },
+    { d: 2.4, at: () => ({ spec: { p: 'sit', h: 'sad', t: 3 }, x: xs + run, y: FY, cardDx: -3, flip: true }) },
+  ];
+  void tOut;
+  const total = legs.reduce((a, l) => a + l.d, 0);
+  return (t) => {
+    let s = t % total;
+    for (const l of legs) { if (s < l.d) return l.at(s / l.d, s); s -= l.d; }
+    return legs[0].at(0, 0);
+  };
+}
+
+// Part 8 scenes: kittens, variants and easter eggs. Sprite-pixel coordinates, floor at FY.
+function part8Scenes(unit) {
+  const FY = 36, sp = (v) => v / unit, M = MOTION;
+  const loopT = (t, d) => ((t % d) + d) % d;
+  const seeded = (i) => { let s = (i * 2654435761) >>> 0; s ^= s >>> 13; s = Math.imul(s, 1274126177) >>> 0; return (s >>> 8) / 16777216; };
+  return {
+    follow: { w: 130, h: 44, draw({ t, cat }) {
+      const n = Math.floor(t * sp(M.walk)), p = n % 190;
+      cat({ p: 'walk', f: n % 8 }, 150 - p, FY);
+      cat({ p: 'kitWalk', f: n % 4 }, 178 - p, FY, { coat: 'calico', eye: 'y' });
+    } },
+    liquid: { w: 90, h: 44, draw({ t, cat }) {
+      const s = loopT(t, 5.2);
+      if (s < 1.2) cat({ p: 'sit', h: s > 0.8 && s < 0.94 ? 'blink' : undefined }, 62, FY);
+      else if (s < 1.7) cat({ p: 'puddle', f: 0 }, 62, FY);
+      else if (s < 3.3) cat({ p: 'puddle', f: 1 }, 62 - Math.round((s - 1.7) * 14), FY);
+      else if (s < 3.7) cat({ p: 'puddle', f: 0 }, 40, FY);
+      else cat({ p: 'sit' }, 40, FY);
+    } },
+    zoom: { w: 150, h: 44, draw({ t, cat, fxAt }) {
+      const v = sp(M.run), len = 200, x = (tt) => 170 - (Math.floor(tt * v) % len);
+      for (let i = Math.floor(t / 0.16); i >= 0 && i > t / 0.16 - 4; i--) {
+        const age = t - i * 0.16, dx = x(i * 0.16);
+        if (age > 0.45 || dx < x(t)) continue;
+        fxAt('dust', dx + 9, FY - 4 - Math.floor(age / 0.15), Math.max(0, 1 - age / 0.45));
+      }
+      cat({ p: 'run', f: Math.floor(Math.floor(t * v) / 3) % 4 }, x(t), FY);
+    } },
+    box: { w: 60, h: 44, draw({ t, cat, fxAt }) {
+      const cx = 30, s = loopT(t, 4);
+      fxAt('boxBack', cx - 13, FY - 13);
+      cat({ p: 'sit', h: s > 2.2 && s < 2.35 ? 'blink' : s > 3 ? 'up' : undefined }, cx, FY, { flip: s > 1.2 && s < 2.4 });
+      fxAt('boxFront', cx - 12, FY - 8);
+    } },
+    mouse: { w: 110, h: 44, draw({ t, cat, fxAt }) {
+      const s = loopT(t, 4.4);
+      let mx = 28;
+      if (s > 2.0) mx = 28 - Math.min(18, Math.floor((s - 2.0) * 30));
+      fxAt('mouse', mx - 6, FY - 4, 1, s > 2.0 && s < 2.6);
+      if (s < 1.6) cat({ p: 'crouch' }, 78 + (Math.floor(s * 10) % 2 && s > 0.6 ? 1 : 0), FY);
+      else if (s < 1.95) { const u = (s - 1.6) / 0.35; cat({ p: 'run', f: 0 }, Math.round(78 - 30 * u), Math.round(FY - 7 * Math.sin(Math.PI * u))); }
+      else cat({ p: 'sit', h: 'up' }, 48, FY);
+    } },
+    rainbow: { w: 160, h: 44, draw({ t, cat, rect, fxAt }) {
+      const v = sp(M.run * 2.5), n = Math.floor(t * v) % 230, x = n - 30;
+      const f = cat({ p: 'run', f: Math.floor(n / 3) % 4 }, x, FY, { coat: 'orange', eye: 'g', flip: true });
+      RAINBOW_TRAIL.forEach((col, i) => rect(col, x - 66, FY - f.gy + 6 + i, 60, 1));
+      if (n % 9 < 3) fxAt('spark', x - 30 - (n % 7) * 3, FY - 22 + (n % 5));
+    } },
+    laser: { w: 140, h: 44, draw({ t, cat, x: c, k, flip, W }) {
+      const dot = (tt) => Math.round(70 + 52 * Math.sin(tt * 1.1));
+      const lag = dot(t - 0.7), dx = dot(t) - lag;
+      const moving = Math.abs(dot(t - 0.6) - dot(t - 0.8)) > 2;
+      cat(moving ? { p: 'run', f: Math.floor(Math.abs(lag) / 3) % 4 } : { p: 'crouch' }, lag + (dx > 0 ? -12 : 12), FY, { flip: dx > 0 });
+      const X = (flip ? W - 1 - dot(t) : dot(t)) * k + k / 2, Y = (FY - 2) * k;
+      c.fillStyle = 'rgba(255,59,48,0.25)'; c.beginPath(); c.arc(X, Y, 3.5 * k, 0, 7); c.fill();
+      c.fillStyle = '#ff3b30'; c.beginPath(); c.arc(X, Y, 1.4 * k, 0, 7); c.fill();
+    } },
+    confetti: { w: 70, h: 54, draw({ t, cat, rect }) {
+      const s = loopT(t, 2.6), cols = ['#e5534b', '#f0c040', '#5b8def', '#6ac46a', '#ee8fa8'];
+      cat({ p: 'sit', h: 'happy', a: 'party' }, 35, FY + 10);
+      for (let i = 0; i < 26; i++) {
+        const vx = (seeded(i) - 0.5) * 50, vy = -20 - seeded(i + 99) * 40;
+        rect(cols[i % 5], Math.round(35 + vx * s), Math.round(14 + vy * s + 35 * s * s), 1, 1);
+      }
+    } },
+    sparkle: { w: 70, h: 54, draw({ t, cat, fxAt }) {
+      const s = loopT(t, 1.8), hop = s < 1.1 ? Math.round(Math.abs(Math.sin((s / 1.1) * Math.PI * 2)) * 6) : 0;
+      const f = cat({ p: 'sit', h: 'happy' }, 35, FY + 10 - hop);
+      if (s < 0.8) for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; fxAt('spark', Math.round(35 + Math.cos(a) * s * 26) - 3, Math.round(FY + 10 - f.gy + 2 + Math.sin(a) * s * 26) - 3, Math.max(0, 1 - s / 0.8)); }
+    } },
+  };
+}
+
+// What each part shows. Specs: { p: pose, t: tail frame, h: head variant, a: hat, s: scarf }.
+function showcaseGroups(part, COATS, EYES, T, dpr, unit) {
+  const both = (fn) => COATS.flatMap((coat) => [false, true].map((flip) => fn(coat, EYES[coat], flip)));
+  const strips = (specs) => both((coat, eye, flip) => specs.map((spec) => ({ spec, coat, eye, flip })));
+  const loops = (seq) => both((coat, eye, flip) => ({ seq, coat, eye, flip }));
+  const movers = (move) => both((coat, eye, flip) => ({ move, coat, eye, flip }));
+  const frames = (p, n) => Array.from({ length: n }, (_, f) => ({ p, f }));
+  const blinkSeq = (p) => [{ spec: { p }, ms: 2400 }, { spec: { p, h: 'blink' }, ms: 140 }, { spec: { p }, ms: 1700 }, { spec: { p, h: 'blink' }, ms: 120 }, { spec: { p }, ms: 110 }, { spec: { p, h: 'blink' }, ms: 120 }];
+  const staged = (seq, stage, emit) => both((coat, eye, flip) => ({ seq, coat, eye, flip, stage, emit }));
+  switch (part) {
+    case 8: {
+      const S = part8Scenes(unit);
+      const kitBlink = [{ spec: { p: 'kitSit' }, ms: 1900 }, { spec: { p: 'kitSit', h: 'blink' }, ms: 140 }, { spec: { p: 'kitSit' }, ms: 1200 }, { spec: { p: 'kitSit', h: 'blink' }, ms: 140 }];
+      const kitNap = [{ spec: { p: 'kitSleep' }, ms: 1400 }, { spec: { p: 'kitSleep', f: 1 }, ms: 1200 }];
+      const loafSeq = [{ spec: { p: 'loaf' }, ms: 2600 }, { spec: { p: 'loaf', h: 'blink' }, ms: 160 }, { spec: { p: 'loaf' }, ms: 1400 }];
+      const chorusSeq = [{ spec: { p: 'sit', h: 'yawn' }, ms: 700 }, { spec: { p: 'sit' }, ms: 500 }, { spec: { p: 'sit', h: 'yawn' }, ms: 700 }, { spec: { p: 'sit', h: 'happy' }, ms: 600 }];
+      const scenes = (keys, coats = COATS) => keys.flatMap((key) => coats.flatMap((coat) => [false, true].map((flip) => ({ custom: S[key], coat, eye: EYES[coat], flip }))));
+      return [
+        { strips: strips([{ p: 'kitSit' }, { p: 'kitSit', h: 'blink' }, ...frames('kitWalk', 4), ...frames('kitSleep', 2)]), loops: [...loops(kitBlink), ...both((coat, eye, flip) => ({ seq: kitNap, coat, eye, flip, emit: { kind: 'zzz', every: 2.2, life: 3, dx: 0, dy: 0 }, stage: { w: 30, h: 0, inset: 15, room: 12, bare: true } }))] },
+        { strips: [], loops: [...scenes(['follow'], ['orange', 'gray']), ...COATS.flatMap((coat) => [false, true].map((flip) => ({ move: { pose: 'kitWalk', frames: 4, step: 1, speed: 25, track: 50 }, coat, eye: EYES[coat], flip })))] },
+        { strips: strips([{ p: 'loaf' }, { p: 'loaf', h: 'blink' }]), loops: loops(loafSeq) },
+        { strips: strips(frames('puddle', 2)), loops: scenes(['liquid']) },
+        { strips: [], loops: scenes(['zoom'], ['gray', 'black']) },
+        { strips: [], loops: [...scenes(['box', 'mouse'], ['tuxedo', 'calico']), ...scenes(['laser'], ['gray']), ...scenes(['rainbow'], ['orange'])] },
+        { strips: [], loops: [...scenes(['confetti', 'sparkle'], ['orange', 'black']), ...both((coat, eye, flip) => ({ seq: chorusSeq, coat, eye, flip, emit: { kind: 'note', every: 0.6, life: 1.4, dx: 1, dy: -1 }, stage: { w: 30, h: 0, inset: 15, room: 14, bare: true } }))] },
+      ];
+    }
+    case 7: {
+      // every frame of every pose wearing each accessory, both facings
+      const all = [
+        ...[0, 1, 2, 3].map((t) => ({ p: 'sit', t })), ...['blink', 'happy', 'up', 'ear', 'yawn', 'sad'].map((h) => ({ p: 'sit', h })),
+        { p: 'stand' }, ...frames('walk', 8), ...frames('run', 4), { p: 'crouch' }, { p: 'leap0' }, { p: 'leap1' }, { p: 'cling' }, ...frames('climb', 4),
+        { p: 'pull0' }, { p: 'pull1' }, { p: 'pull2' }, { p: 'fall' }, ...frames('sleep', 2), { p: 'startle', f: 0, h: 'wide' }, { p: 'startle', f: 1, h: 'wide' },
+        { p: 'groom', f: 0, h: 'lick' }, { p: 'groom', f: 1, h: 'lick' }, { p: 'groom', f: 2, h: 'blink' }, ...frames('stretch', 2),
+      ];
+      const ACCS = [['witch', { a: 'witch' }, 'black'], ['santa', { a: 'santa' }, 'tuxedo'], ['party', { a: 'party' }, 'orange'], ['scarf', { s: 1 }, 'gray'], ['both', { a: 'santa', s: 1 }, 'calico']];
+      const scene = climbScene(T, dpr), script = climbScript(scene, unit);
+      return ACCS.map(([, acc, coat]) => ({
+        // chunks of 8 so a strip wraps inside the panel
+        strips: [false, true].flatMap((flip) => Array.from({ length: Math.ceil(all.length / 8) }, (_, i) => all.slice(i * 8, i * 8 + 8).map((spec) => ({ spec: { ...spec, ...acc }, coat, eye: EYES[coat], flip })))),
+        loops: [false, true].flatMap((flip) => [
+          { seq: [{ spec: { p: 'sit' }, ms: 2000 }, { spec: { p: 'sit', h: 'blink' }, ms: 140 }, { spec: { p: 'sit', t: 1 }, ms: 450 }, { spec: { p: 'sit', t: 2 }, ms: 450 }, { spec: { p: 'sit', t: 1 }, ms: 450 }], coat, eye: EYES[coat], flip, acc },
+          { move: { pose: 'walk', frames: 8, step: 1, speed: 20, track: 60 }, coat, eye: EYES[coat], flip, acc },
+          { script, scene, coat, eye: EYES[coat], flip, acc },
+        ]),
+      }));
+    }
+    case 6: {
+      const groomSeq = GROOM_SEQ.map((f) => ({ spec: { p: 'groom', f, h: f === 2 ? 'blink' : 'lick' }, ms: 250 }));
+      const stretchSeq = [{ spec: { p: 'stand' }, ms: 500 }, { spec: { p: 'stretch', f: 0 }, ms: 1300 }, { spec: { p: 'stretch', f: 1 }, ms: 1100 }, { spec: { p: 'stand' }, ms: 500 }];
+      // tail and blink run on separate clocks: the wag is 0,1,2,1 at 2.2 a second, the blink every few seconds
+      const wag = (rate, n, extra = {}) => Array.from({ length: n }, (_, i) => ({ spec: { p: 'sit', t: [0, 1, 2, 1][i % 4], ...extra, ...(i === 9 && !extra.h ? { h: 'blink' } : {}) }, ms: 1000 / rate }));
+      const petted = wag(2.2, 16, { h: 'happy' });
+      const sulk = [{ spec: { p: 'sit', h: 'sad', t: 3 }, ms: 2600 }, { spec: { p: 'sit', h: 'blink', t: 3 }, ms: 140 }, { spec: { p: 'sit', h: 'sad', t: 3 }, ms: 1800 }];
+      return [
+        { strips: strips([0, 1, 2].map((f) => ({ p: 'groom', f, h: f === 2 ? 'blink' : 'lick' }))), loops: loops(groomSeq) },
+        { strips: strips([{ p: 'stand' }, { p: 'stretch', f: 0 }, { p: 'stretch', f: 1 }]), loops: loops(stretchSeq) },
+        { strips: strips([0, 1, 2, 3].map((t) => ({ p: 'sit', t }))), loops: loops(wag(2.2, 16)) },
+        { strips: [], loops: loops(wag(4, 16)) },
+        { strips: strips([{ p: 'sit', h: 'happy' }]), loops: both((coat, eye, flip) => ({ seq: petted, coat, eye, flip, shiver: true, emit: { kind: 'heart', every: 0.5, life: 1.3, dx: 0, dy: -1 }, stage: { w: 40, h: 0, inset: 20, room: 14, bare: true } })) },
+        { strips: strips([{ p: 'sit', h: 'sad', t: 3 }]), loops: loops(sulk) },
+      ];
+    }
+    case 5: {
+      const scene = climbScene(T, dpr), script = startleScript(scene, unit);
+      const fr = [{ p: 'startle', f: 0, h: 'wide' }, { p: 'startle', f: 1, h: 'wide' }, { p: 'fall', h: 'wide' }, { p: 'crouch', h: 'wide' }, ...[0, 1, 2, 3].map((f) => ({ p: 'run', f, h: 'wide' })), { p: 'sit', h: 'sad', t: 3 }];
+      return [{ strips: strips(fr), loops: both((coat, eye, flip) => ({ script, scene, coat, eye, flip })) }];
+    }
+    case 4: {
+      const scene = climbScene(T, dpr), script = climbScript(scene, unit);
+      const climbFrames = [{ p: 'crouch' }, { p: 'leap0' }, { p: 'leap1' }, { p: 'cling' }, ...frames('climb', 4), { p: 'pull0' }, { p: 'pull1' }, { p: 'pull2' }, { p: 'fall' }];
+      return [{ strips: strips(climbFrames), loops: both((coat, eye, flip) => ({ script, scene, coat, eye, flip })) }];
+    }
+    case 3: {
+      const breathe = [{ spec: { p: 'sleep' }, ms: 1800 }, { spec: { p: 'sleep', f: 1 }, ms: 1400 }];
+      return [
+        { strips: strips(frames('sleep', 2)), loops: staged(breathe, { w: 70, h: 18, inset: 8, room: 16 }, { kind: 'zzz', every: 1.9, life: 3.4, dx: 2, dy: -1 }) },
+      ];
+    }
+    case 2:
+      return [
+        { strips: strips(frames('walk', 8)), loops: movers({ pose: 'walk', frames: 8, step: 1, speed: 20, track: 72 }) },
+        { strips: [], loops: movers({ pose: 'walk', frames: 8, step: 1, speed: 40, track: 72 }) },
+        { strips: strips(frames('run', 4)), loops: movers({ pose: 'run', frames: 4, step: 3, speed: 75, track: 96 }) },
+      ];
+    case 1:
+    default:
+      return [
+        { strips: strips([{ p: 'sit' }, { p: 'sit', h: 'blink' }]), loops: loops(blinkSeq('sit')) },
+        { strips: strips([{ p: 'stand' }, { p: 'stand', h: 'blink' }]), loops: loops(blinkSeq('stand')) },
+      ];
+  }
+}
+</script>
+</body>
+</html>

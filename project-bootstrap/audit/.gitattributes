@@ -1,0 +1,4 @@
+# The POSIX launcher must check out with LF line endings on every OS, and cmd.exe misparses
+# labels in LF-only batch files, so the Windows launcher stays CRLF.
+scaffold-audit text eol=lf
+scaffold-audit.cmd text eol=crlf

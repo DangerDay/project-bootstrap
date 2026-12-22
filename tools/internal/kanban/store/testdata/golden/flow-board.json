@@ -1,0 +1,37 @@
+{
+  "schema": 4,
+  "next_id": 4,
+  "lanes": {
+    "ready": [
+      2
+    ],
+    "in_flight": [],
+    "waiting_on_me": [
+      3
+    ],
+    "review": [
+      1
+    ],
+    "done": []
+  },
+  "settings": {
+    "card_agent": {
+      "client": "auto",
+      "model": "fast"
+    },
+    "notifications_asked": false,
+    "cats": {
+      "enabled": true,
+      "calm": false,
+      "sound": false
+    },
+    "review": true
+  },
+  "cats": [
+    {
+      "name": "Miso",
+      "coat": "orange",
+      "personality": "sleepy"
+    }
+  ]
+}

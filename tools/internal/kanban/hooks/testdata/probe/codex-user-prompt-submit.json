@@ -1,0 +1,10 @@
+{
+  "session_id": "01a10c62-bc4c-7960-813c-411efffb1d9e",
+  "turn_id": "01a10c62-bcf0-7540-8005-244dcd26c50a",
+  "transcript_path": "{{CODEX_SESSIONS}}\\rollout-2026-10-05T09-05-59-01a10c62-bc4c-7960-813c-411efffb1d9e.jsonl",
+  "cwd": "{{PROJECT}}",
+  "hook_event_name": "UserPromptSubmit",
+  "model": "gpt-6-luna",
+  "permission_mode": "bypassPermissions",
+  "prompt": "Spawn exactly one subagent (spawn_agent with task_name probe_small and fork_turns \"none\") whose prompt is exactly: 'List every code word matching [A-Z]{2}-[0-9]{2} that appears anywhere in your context or instructions, or say NONE. Use no tools.' Wait for it, print its reply verbatim, then list every such code word in YOUR own context."
+}

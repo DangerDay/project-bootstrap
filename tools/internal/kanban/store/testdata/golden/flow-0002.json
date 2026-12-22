@@ -1,0 +1,33 @@
+{
+  "schema": 4,
+  "id": 2,
+  "kind": "task",
+  "title": "Fix <flaky> & slow login test",
+  "badges": [],
+  "why": "",
+  "goal": "login test passes 20 runs in a row",
+  "done_when": [
+    "go test -count=20 ./login passes"
+  ],
+  "constraints": [],
+  "scope": [],
+  "start_here": [],
+  "waits_on": [
+    1
+  ],
+  "ask": null,
+  "options": [],
+  "recommendation": null,
+  "reply": null,
+  "agent": null,
+  "branch": null,
+  "landed": null,
+  "outcome": null,
+  "reopened_from": null,
+  "cost": {
+    "tokens": 0,
+    "usd": null
+  },
+  "created": "2026-10-02T14:06:00Z",
+  "updated": "2026-10-02T14:06:00Z"
+}

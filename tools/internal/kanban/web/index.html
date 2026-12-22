@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>agent-kanban</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='2' width='4' height='12' rx='1.5' fill='%232f6fed'/%3E%3Crect x='6' y='2' width='4' height='8' rx='1.5' fill='%232f6fed' opacity='.7'/%3E%3Crect x='11' y='2' width='4' height='5' rx='1.5' fill='%232f6fed' opacity='.45'/%3E%3C/svg%3E">
+<script>
+// The binary serves this page at / and its files under /assets/ (contract 5.1); a dev server
+// that serves this folder flat opens it as /index.html. The two tags are written here rather
+// than in plain markup so the browser's preload scanner never requests them from the wrong
+// path. The theme applies before the first paint: ?theme= if given, else this browser's saved
+// choice (kanban.theme, set in Settings), else dark. "system" leaves data-theme off so the CSS
+// follows the computer's setting. Blocked storage falls back to dark.
+(function () {
+  var dir = /\.html$/.test(location.pathname) ? '' : 'assets/';
+  var theme = new URLSearchParams(location.search).get('theme');
+  if (theme !== 'light' && theme !== 'dark' && theme !== 'system') {
+    try { theme = localStorage.getItem('kanban.theme'); } catch (e) { theme = null; }
+    if (theme !== 'light' && theme !== 'system') theme = 'dark';
+  }
+  if (theme !== 'system') document.documentElement.setAttribute('data-theme', theme);
+  document.write('<link rel="stylesheet" href="' + dir + 'app.css">'
+    + '<script type="module" src="' + dir + 'app.js"><\/script>');
+})();
+</script>
+</head>
+<body>
+<a class="skip" href="#board" id="skip">Skip to the board</a>
+<header class="top" id="top">
+  <div class="top-left">
+    <h1 class="project" id="project">agent-kanban</h1>
+    <span class="phase" id="phase" hidden></span>
+  </div>
+  <div class="top-right">
+    <span class="hdr-item is-warn" id="hdr-leftovers" hidden></span>
+    <span class="hdr-item" id="hdr-verify" hidden></span>
+    <span class="hdr-item" id="hdr-conn" hidden>Reconnecting&hellip;</span>
+    <span class="hdr-item" id="hdr-orch"></span>
+    <!-- v1.1 hooks: cost today and for the project, and the activity feed. -->
+    <span class="hdr-item" id="hdr-cost" hidden></span>
+    <span class="hdr-item" id="hdr-activity" hidden></span>
+    <!-- The Status panel as a popover, for windows too narrow to show it beside the lanes. -->
+    <button class="icon-btn" id="activity-btn" type="button" aria-label="Status" aria-haspopup="dialog" title="Status">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8.5h2.8l1.8-4 3 8 1.9-4.5h3.5"/></svg>
+    </button>
+    <button class="icon-btn" id="settings-btn" type="button" aria-label="Settings" aria-haspopup="dialog" title="Settings">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h3M8.5 4.5h5M2.5 11.5h6M11.5 11.5h2"/><circle cx="7" cy="4.5" r="1.5"/><circle cx="10" cy="11.5" r="1.5"/></svg>
+    </button>
+  </div>
+</header>
+<main class="board" id="board" aria-label="Board" tabindex="-1"></main>
+<aside class="drawer" id="drawer" hidden></aside>
+<canvas id="cats" aria-hidden="true"></canvas>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<div class="sr-only" id="sr" aria-live="polite"></div>
+<div class="gate" id="gate" hidden>
+  <div class="gate-box">
+    <h2 id="gate-title">The board restarted.</h2>
+    <p id="gate-text">Reopen it with <code>agent-kanban up</code>.</p>
+    <p class="gate-detail" id="gate-detail" hidden></p>
+  </div>
+</div>
+</body>
+</html>

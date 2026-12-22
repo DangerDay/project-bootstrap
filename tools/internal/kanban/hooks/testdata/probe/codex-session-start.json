@@ -1,0 +1,9 @@
+{
+  "session_id": "01a10c62-bc4c-7960-813c-411efffb1d9e",
+  "transcript_path": "{{CODEX_SESSIONS}}\\rollout-2026-10-05T09-05-59-01a10c62-bc4c-7960-813c-411efffb1d9e.jsonl",
+  "cwd": "{{PROJECT}}",
+  "hook_event_name": "SessionStart",
+  "model": "gpt-6-luna",
+  "permission_mode": "bypassPermissions",
+  "source": "startup"
+}

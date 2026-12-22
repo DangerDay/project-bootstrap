@@ -1,0 +1,3 @@
+agent-kanban uses only the Go standard library and packages in this repository.
+No third-party code is compiled into these binaries, so there are no third-party
+licenses to reproduce.

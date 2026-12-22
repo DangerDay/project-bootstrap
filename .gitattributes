@@ -1,0 +1,33 @@
+# cmd.exe misparses labels in LF-only batch files near buffer boundaries; keep them CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# POSIX launchers must also run from a Windows checkout copied into WSL or CI.
+/agent-skills text eol=lf
+/project-bootstrap/audit/scaffold-audit text eol=lf
+/claude/project-bootstrap/audit/client text eol=lf
+/codex/project-bootstrap/audit/client text eol=lf
+/tools/build.sh text eol=lf
+/tools/release.sh text eol=lf
+/agent-kanban/agent-kanban text eol=lf
+/tools/internal/kanban/launchers/agent-kanban.sh text eol=lf
+/tools/.go-version text eol=lf
+
+# Prebuilt tooling. Reproducible builds (tools/build.sh) mean these only change when the
+# Go source does. Treat as opaque: no diffs, no line-ending conversion.
+bin/** binary
+project-bootstrap/audit/bin/** binary
+*.exe binary
+# ... except the checksum lists and notes that live beside them (undo the binary macro).
+**/SHA256SUMS text eol=lf diff merge
+/bin/RELEASE text eol=lf diff merge
+**/bin/README.md text diff merge
+
+# Test fixtures are compared byte for byte, and a CRLF checkout (core.autocrlf=true) would change
+# them under the tests.
+/tools/internal/kanban/**/testdata/** text eol=lf
+/tools/internal/landing/testdata/** text eol=lf
+
+# Text embedded in the board binary: CRLF here would make a Windows rebuild differ.
+/tools/internal/kanban/web/** text eol=lf
+/tools/internal/kanban/chat/*.md text eol=lf

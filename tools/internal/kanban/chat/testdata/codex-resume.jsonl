@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"01a0feab-7ed9-7781-ba61-18d02c5bbae0"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Codex is ignoring 1 unrecognized configuration setting. Check for typos or deprecated settings.\n  user (C:\\Users\\dev\\.codex\\config.toml): `computer_use.windows.always_allowed_app_ids` is ignored."}}
+{"type":"item.completed","item":{"id":"item_1","type":"error","message":"Codex is ignoring 1 unrecognized configuration setting. Check for typos or deprecated settings.\n  user (C:\\Users\\dev\\.codex\\config.toml): `computer_use.windows.always_allowed_app_ids` is ignored."}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"```card-patch\n{\"title\":\"Add a --json flag to the export command\",\"goal\":\"Update the export command to emit one JSON object per line when --json is enabled.\"}\n```"}}
+{"type":"turn.completed","usage":{"input_tokens":33650,"cached_input_tokens":23040,"cache_write_input_tokens":0,"output_tokens":84,"reasoning_output_tokens":0}}

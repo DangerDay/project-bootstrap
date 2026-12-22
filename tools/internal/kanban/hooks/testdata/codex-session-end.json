@@ -1,0 +1,7 @@
+{
+  "session_id": "01a0feea-d697-7c90-a466-c5c219efb0cb",
+  "transcript_path": "{{CODEX_SESSIONS}}\\rollout-2026-10-02T18-19-58-01a0feea-d697-7c90-a466-c5c219efb0cb.jsonl",
+  "cwd": "{{PROJECT}}",
+  "hook_event_name": "SessionEnd",
+  "reason": "other"
+}

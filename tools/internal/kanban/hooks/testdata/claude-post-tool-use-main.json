@@ -1,0 +1,18 @@
+{
+  "session_id": "7017fdce-0588-4397-a803-7aae0c706a0c",
+  "transcript_path": "{{CLAUDE_PROJECTS}}\\7017fdce-0588-4397-a803-7aae0c706a0c.jsonl",
+  "cwd": "{{PROJECT}}",
+  "prompt_id": "a0dad917-6463-4ba1-be78-f81c08cf2508",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "node --test"
+  },
+  "tool_response": "ok",
+  "tool_use_id": "toolu_017ysh6Sjpni5iCY3jGSyAMH",
+  "duration_ms": 881
+}

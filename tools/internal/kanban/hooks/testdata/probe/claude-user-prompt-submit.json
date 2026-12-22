@@ -1,0 +1,9 @@
+{
+  "session_id": "8c4c8f1e-4730-41e7-a067-721b5968f9ea",
+  "transcript_path": "{{CLAUDE_PROJECTS}}\\8c4c8f1e-4730-41e7-a067-721b5968f9ea.jsonl",
+  "cwd": "{{PROJECT}}",
+  "prompt_id": "b33007a3-4bad-424b-9a38-0bc031af3d62",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Spawn exactly one subagent (Agent tool, name probe-haiku, description '[haiku] probe', model haiku) whose prompt is exactly: 'List every code word matching [A-Z]{2}-[0-9]{2} that appears anywhere in your context or instructions, or say NONE. Use no tools.' Wait for it, print its reply verbatim, then list every such code word in YOUR own context."
+}

@@ -1,0 +1,46 @@
+{
+  "schema": 4,
+  "id": 25,
+  "kind": "task",
+  "title": "Desktop notifications",
+  "badges": [],
+  "why": "",
+  "goal": "the board notifies when a card waits on the user",
+  "done_when": [
+    "a card entering waiting_on_me shows a notification"
+  ],
+  "constraints": [],
+  "scope": [],
+  "start_here": [],
+  "waits_on": [],
+  "ask": "Your decision: allow OS notifications?",
+  "options": [
+    {
+      "id": "a",
+      "label": "Allow",
+      "consequence": "the browser asks once"
+    },
+    {
+      "id": "b",
+      "label": "Not now",
+      "consequence": ""
+    }
+  ],
+  "recommendation": "a",
+  "reply": {
+    "option": "a",
+    "note": "only on this machine",
+    "answered": "2026-10-02T14:10:00Z"
+  },
+  "agent": null,
+  "branch": null,
+  "landed": null,
+  "outcome": null,
+  "reopened_from": null,
+  "cost": {
+    "tokens": 0,
+    "usd": null
+  },
+  "created": "2026-10-02T14:00:00Z",
+  "updated": "2026-10-02T14:10:00Z"
+}

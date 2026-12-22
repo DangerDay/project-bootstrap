@@ -1,0 +1,8 @@
+.build/
+
+# Binaries are release assets (bin/RELEASE); git holds only their SHA256SUMS.
+/bin/agent-skills-*
+/agent-kanban/bin/agent-kanban-*
+/project-bootstrap/audit/bin/scaffold-audit-*
+.new-*
+.fetch-*

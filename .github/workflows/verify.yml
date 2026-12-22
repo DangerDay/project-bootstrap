@@ -1,0 +1,79 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/.go-version
+          cache-dependency-path: tools/go.sum
+
+      - name: Rebuild every platform
+        run: sh tools/build.sh
+
+      - name: The checksums in git must match a clean rebuild
+        run: git diff --exit-code -- bin agent-kanban/bin project-bootstrap/audit/bin
+
+      - name: Vet and test the tooling
+        working-directory: tools
+        run: |
+          go vet ./...
+          go test ./... -count=1 -timeout 30m
+
+      - name: The audit passes its own negative and positive controls
+        run: |
+          sh project-bootstrap/audit/scaffold-audit selftest
+          SCAFFOLD_AUDIT_CLIENT=codex sh project-bootstrap/audit/scaffold-audit selftest
+
+      - name: The installer finds every file for both clients
+        run: |
+          sh agent-skills install --agent claude --verify
+          sh agent-skills install --agent codex --verify
+
+  # Publishes the binaries of the version in bin/RELEASE, once. A published version is never
+  # changed: new binaries need a new version there, and this job fails until they get one.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/.go-version
+          cache-dependency-path: tools/go.sum
+
+      - name: Publish the version in bin/RELEASE, or confirm it is already published
+        run: |
+          want="https://github.com/$GITHUB_REPOSITORY/releases/download/"
+          url=$(cat bin/RELEASE)
+          tag=${url#"$want"}
+          if [ "$tag" = "$url" ]; then
+            echo "::error::bin/RELEASE does not point at this repository"; exit 1
+          fi
+          sh tools/build.sh
+          sh tools/release.sh .build/assets
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release download "$tag" -p SHA256SUMS -D .build/published
+            if ! cmp .build/published/SHA256SUMS .build/assets/SHA256SUMS; then
+              echo "::error::the binaries changed since $tag; put a new version in bin/RELEASE"; exit 1
+            fi
+          else
+            gh release create "$tag" .build/assets/* --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          fi

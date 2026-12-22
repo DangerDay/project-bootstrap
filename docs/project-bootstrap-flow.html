@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Project Bootstrap — A guided overview</title>
+  <style>
+    :root { color-scheme: light dark; --paper: light-dark(#f6f5ef,#151c1a); --ink: light-dark(#20372d,#e7eee8); --muted: light-dark(#53655b,#afbeb4); --line: light-dark(#ced6cc,#3b4c43); --accent: light-dark(#276248,#a8dbb7); --soft: light-dark(#e6eee2,#24392c); --panel: light-dark(#fffef9,#1b2821); --gold: light-dark(#81612b,#e1bd7c); }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { max-width: 1180px; margin: auto; padding: 48px 36px 32px; }
+    .eyebrow { margin: 0 0 18px; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); font-weight: 650; }
+    h1 { max-width: 850px; margin: 0; font-size: clamp(36px,5.4vw,64px); line-height: 1.06; letter-spacing: -.05em; font-weight: 650; }
+    .intro { max-width: 730px; margin: 22px 0 32px; color: var(--muted); font-size: 19px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-bottom: 28px; }
+    fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    legend { font-size: 13px; margin-bottom: 8px; color: var(--muted); }
+    .choice { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 7px 15px; border: 1px solid var(--line); border-radius: 25px; cursor: pointer; }
+    .choice:has(input:checked) { color: var(--ink); background: var(--soft); border-color: var(--accent); }
+    input { accent-color: var(--accent); }
+    button { font: inherit; cursor: pointer; }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
+    .mode-note { margin: 20px 0 0; flex: 1 1 330px; color: var(--muted); font-size: 14px; }
+    .walkthrough { display: grid; grid-template-columns: minmax(230px,.85fr) minmax(0,1.8fr); gap: 44px; align-items: start; }
+    .steps { list-style: none; padding: 0; margin: 0; }
+    .steps li { position: relative; padding-bottom: 9px; }
+    .steps li:not(:last-child)::after { content: ""; position: absolute; left: 24px; top: 53px; height: calc(100% - 52px); border-left: 1px solid var(--line); }
+    .step { display: flex; gap: 15px; align-items: center; width: 100%; padding: 10px 0; min-height: 69px; text-align: left; color: var(--muted); border: 0; background: transparent; }
+    .number { width: 49px; height: 49px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; flex: 0 0 49px; font-size: 15px; font-variant-numeric: tabular-nums; background: var(--paper); }
+    .step[aria-current="step"] { color: var(--ink); }
+    .step[aria-current="step"] .number { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+    .step strong { display: block; font-size: 16px; font-weight: 650; }
+    .step small { display: block; margin-top: 2px; font-size: 13px; }
+    .detail { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 32px; }
+    .detail-panel { margin-bottom: 32px; }
+    .enhanced .detail-panel { margin-bottom: 0; }
+    .enhanced .detail-panel:not(.active) { display: none; }
+    .step-count { color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 16px; }
+    h2 { font-size: clamp(26px,3vw,36px); line-height: 1.15; letter-spacing: -.025em; margin: 0 0 16px; }
+    .detail-panel > p:not(.step-count) { color: var(--muted); margin: 0 0 20px; }
+    .detail ul { padding-left: 21px; margin: 0 0 25px; }
+    .detail li { padding-left: 4px; margin-bottom: 10px; }
+    .outcome { border-top: 1px solid var(--line); padding-top: 20px; }
+    .outcome span { display: block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+    .outcome p { margin: 0; }
+    .navigation { display: none; justify-content: space-between; gap: 12px; margin-top: 26px; }
+    .enhanced .navigation { display: flex; }
+    .navigation button { min-height: 44px; padding: 8px 18px; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 8px; }
+    .navigation button:last-child { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .navigation button:disabled { opacity: .45; cursor: default; }
+    .gate { margin-top: 26px; padding-left: 17px; border-left: 3px solid var(--gold); }
+    .gate strong { display: block; font-size: 15px; margin-bottom: 5px; }
+    .gate p { margin: 0; font-size: 14px; color: var(--muted); }
+    .artifacts { margin-top: 44px; padding-top: 23px; border-top: 1px solid var(--line); }
+    .artifacts h2 { font-size: 19px; margin-bottom: 18px; letter-spacing: -.01em; }
+    .artifact-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 24px; }
+    .artifact-grid h3 { margin: 0 0 6px; font-size: 15px; }
+    .artifact-grid p { margin: 0; color: var(--muted); font-size: 14px; }
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 28px; font-size: 12px; color: var(--muted); }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    @media(max-width:760px) { main { padding: 28px 20px; } .walkthrough { grid-template-columns: 1fr; gap: 20px; } .steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; } .steps li { padding: 0; } .steps li::after { display: none; } .step { flex-direction: column; align-items: flex-start; gap: 8px; padding: 0; } .step small { display: none; } .step strong { font-size: 13px; } .number { width: 40px; height: 40px; flex-basis: 40px; } .detail { padding: 24px; } .artifact-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .mode-note { margin-top: 0; } }
+    @media(max-width:380px) { main { padding: 24px 15px; } .detail { padding: 20px; } .choice { padding: 7px 11px; } .artifact-grid { grid-template-columns: 1fr; } }
+    @media print { :root { color-scheme: light; } main { padding: 0; } h1 { font-size: 32px; } .controls,.steps,.navigation,footer a { display: none !important; } .walkthrough { display: block; } .detail { padding: 0; border: 0; background: none; } .enhanced .detail-panel { display: block !important; margin: 24px 0; break-inside: avoid; } .detail-panel h2 { font-size: 22px; } .artifact-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Project bootstrap / The workflow</p>
+    <h1>Make the next step<br>verifiable.</h1>
+    <p class="intro">Understand the project, establish a repeatable check, and keep the agent’s context tied to what is actually true.</p>
+  </header>
+  <div class="controls">
+    <fieldset>
+      <legend>Choose a starting point</legend>
+      <label class="choice"><input type="radio" name="mode" value="bootstrap" checked> Initial bootstrap</label>
+      <label class="choice"><input type="radio" name="mode" value="repair"> Targeted repair</label>
+    </fieldset>
+    <p class="mode-note" id="mode-note">For a new project or an existing codebase that needs a reliable agent setup.</p>
+  </div>
+  <div class="walkthrough">
+    <nav aria-label="Workflow steps">
+      <ol class="steps">
+        <li><button class="step" data-step="0" aria-current="step" aria-controls="details"><span class="number">01</span><span><strong>Survey</strong><small>Find the starting point</small></span></button></li>
+        <li><button class="step" data-step="1" aria-controls="details"><span class="number">02</span><span><strong>Set boundaries</strong><small>Resolve the real decisions</small></span></button></li>
+        <li><button class="step" data-step="2" aria-controls="details"><span class="number">03</span><span><strong>Prepare context</strong><small>Put knowledge in its place</small></span></button></li>
+        <li><button class="step" data-step="3" aria-controls="details"><span class="number">04</span><span><strong>Prove the loop</strong><small>Test the checks themselves</small></span></button></li>
+        <li><button class="step" data-step="4" aria-controls="details"><span class="number">05</span><span><strong>Report what’s proven</strong><small>Make the handoff clear</small></span></button></li>
+        <li><button class="step" data-step="5" aria-controls="details"><span class="number">06</span><span><strong>Keep it current</strong><small>Repeat when reality changes</small></span></button></li>
+      </ol>
+    </nav>
+    <div>
+      <section class="detail" id="details" aria-label="Step details">
+        <article class="detail-panel active" data-panel="0">
+          <p class="step-count">01 / 06 · Observe first</p>
+          <h2>Know where you’re starting.</h2>
+          <p>Read the project’s instructions, code, dependencies, and existing checks. Run a baseline before making changes.</p>
+          <ul><li>Identify the purpose, current behavior, and known failures.</li><li>Locate the instructions the client actually loads.</li><li>Preserve unrelated edits and record environmental gaps.</li></ul>
+          <div class="outcome"><span>You leave with</span><p>An evidence-backed starting point and a clear scope for this run.</p></div>
+        </article>
+        <article class="detail-panel" data-panel="1">
+          <p class="step-count">02 / 06 · Decide only what’s missing</p>
+          <h2>Agree on the boundaries.</h2>
+          <p>The human owns the purpose, exclusions, priorities, and authorization. Reuse decisions already made.</p>
+          <ul><li>Define what “done” means and how to verify it.</li><li>Survey security exposure; settle an appropriate review tier.</li><li>Ask one concise set of material questions and continue independent work.</li></ul>
+          <div class="outcome"><span>You leave with</span><p>Settled scope, verification criteria, and human-only boundaries.</p></div>
+        </article>
+        <article class="detail-panel" data-panel="2">
+          <p class="step-count">03 / 06 · Make context reusable</p>
+          <h2>Give every fact a home.</h2>
+          <p>Create or repair the smallest useful scaffold. Preserve existing conventions and support for both clients.</p>
+          <ul><li>Keep decisions in instructions and observed facts in STATUS.</li><li>Write a runbook with exact commands and expected outcomes.</li><li>Add native specialists only where useful, plus the scaffold audit.</li></ul>
+          <div class="outcome"><span>You leave with</span><p>Useful instructions, current evidence, and a repeatable verification command.</p></div>
+        </article>
+        <article class="detail-panel" data-panel="3">
+          <p class="step-count">04 / 06 · Milestone 0</p>
+          <h2>Prove the checks can catch a problem.</h2>
+          <p>File creation alone does not complete bootstrap. Demonstrate the loop before feature work begins.</p>
+          <ul><li>Run the check, introduce a safe failing control, restore, and rerun.</li><li>Repeat the runbook in a fresh shell; record its result and blind spots.</li><li>Pass the scaffold audit and verify client loading separately. Run the agreed security review.</li></ul>
+          <div class="outcome"><span>Three separate kinds of evidence</span><p>The project check works. The scaffold is valid. The client loads the intended setup.</p></div>
+        </article>
+        <article class="detail-panel" data-panel="4">
+          <p class="step-count">05 / 06 · Be precise about completion</p>
+          <h2>Say exactly what is verified.</h2>
+          <p>Report the scope, changes, commands, exit status, observed results, and remaining limits.</p>
+          <ul><li>Distinguish “bootstrap verified,” “repair verified,” and “blocked/unverified.”</li><li>Keep pre-existing failures visible; a working detection loop can still report a failing project.</li><li>List what was not done or checked, and any human-only next action.</li></ul>
+          <div class="outcome"><span>You leave with</span><p>A trustworthy handoff and a clear next step within the agreed scope.</p></div>
+        </article>
+        <article class="detail-panel" data-panel="5">
+          <p class="step-count">06 / 06 · The ongoing loop</p>
+          <h2>Update context as reality changes.</h2>
+          <p>Later work reuses the setup. Verification and context maintenance keep it useful.</p>
+          <ul><li>Run relevant checks and compare their results with the baseline.</li><li>Rewrite current facts; append a correction when a past belief was wrong.</li><li>Turn recurring mistakes into checks and revisit security or discovery when their inputs change.</li></ul>
+          <div class="outcome"><span>Loop back when needed</span><p>New uncertainty → survey. Changed intent → boundaries. Changed checks or setup → prove the loop.</p></div>
+        </article>
+        <div class="navigation"><button id="previous" disabled>← Previous</button><button id="next">Next step →</button></div>
+        <p id="announcement" class="sr-only" aria-live="polite"></p>
+      </section>
+      <aside class="gate"><strong>A blocker changes the handoff.</strong><p>If a command cannot run, a blocking finding remains, or discovery is unverified, record the limit. An audit PASS cannot replace missing evidence.</p></aside>
+    </div>
+  </div>
+  <section class="artifacts" aria-labelledby="artifact-title">
+    <h2>The four places knowledge lives</h2>
+    <div class="artifact-grid">
+      <div><h3>Instructions</h3><p>Purpose, decisions, constraints, and verification rules.</p></div>
+      <div><h3>STATUS</h3><p>Current facts, evidence, baseline failures, and blind spots.</p></div>
+      <div><h3>Runbooks</h3><p>Exact repeatable procedures and expected results.</p></div>
+      <div><h3>Specialists · when useful</h3><p>Focused ownership, verification, and explicit omissions.</p></div>
+    </div>
+  </section>
+  <footer><span>Shared workflow · Claude Code and Codex · September 2026</span><span><a href="../project-bootstrap/SKILL.md">The skill</a></span></footer>
+</main>
+<script>
+  (() => {
+    const buttons = [...document.querySelectorAll('.step')];
+    const panels = [...document.querySelectorAll('.detail-panel')];
+    const originals = panels.map(panel => panel.innerHTML);
+    const previous = document.getElementById('previous');
+    const next = document.getElementById('next');
+    const note = document.getElementById('mode-note');
+    const announcement = document.getElementById('announcement');
+    let current = 0;
+    const repairs = [
+      ['Find the demonstrated discrepancy.', 'Inspect the affected instructions and code, run the relevant baseline, and identify the smallest repair.', ['Preserve unrelated work and settled context.','Separate existing failures from the discrepancy being repaired.','Check whether the affected instruction file is actually active.'], 'A narrow, evidence-backed repair scope.'],
+      ['Reuse settled decisions.', 'Keep the existing purpose, authorization, and security tier unless new evidence makes a decision necessary.', ['Do not repeat a settled interview.','Ask only about material gaps affecting this repair.','Record unrelated missing setup decisions without expanding the repair.'], 'Only the decisions necessary for the requested fix.'],
+      ['Repair the affected context.', 'Correct stale or broken instructions in place and preserve useful conventions.', ['Change the files the client actually uses.','Preserve detailed instructions and other-client support.','Keep corrections traceable in STATUS.'], 'The demonstrated discrepancy is corrected without a scaffold rewrite.'],
+      ['Rerun the affected checks.', 'Repeat the checks needed to establish this repair. Reuse still-valid evidence for unchanged parts of the setup.', ['Rerun the corrected command and the scaffold audit when referenced files change.','Repeat negative controls, fresh-shell checks, or discovery if their inputs changed or evidence is missing.','Keep unrelated pre-existing audit failures visible.'], 'Evidence for this repair, with the wider scaffold’s limits explicit.'],
+      ['Limit the completion claim.', 'A completed repair does not imply that the whole project bootstrap is complete.', ['Report the repair, commands, exit status, and observed results.','Separate pre-existing gaps from newly introduced regressions.','Name any blocker and what was not checked.'], '“Repair verified,” or a precise account of what remains unverified.'],
+      ['Return to normal work.', 'Keep the corrected context current and reuse the verification loop.', ['Turn recurring mechanically detectable mistakes into checks.','Rewrite current observations when facts change.','Revisit the relevant setup only when new evidence warrants it.'], 'A smaller maintenance loop that preserves the value of the existing setup.']
+    ];
+    function show(index, announce = true) {
+      current = index;
+      panels.forEach((panel, i) => panel.classList.toggle('active', i === current));
+      buttons.forEach((button, i) => i === current ? button.setAttribute('aria-current','step') : button.removeAttribute('aria-current'));
+      previous.disabled = current === 0;
+      next.textContent = current === 5 ? 'Back to survey ↺' : 'Next step →';
+      if (announce) announcement.textContent = `Step ${current + 1} of 6: ${panels[current].querySelector('h2').textContent}`;
+    }
+    buttons.forEach((button, index) => button.addEventListener('click', () => show(index)));
+    previous.addEventListener('click', () => show(Math.max(0,current - 1)));
+    next.addEventListener('click', () => show((current + 1) % 6));
+    document.querySelectorAll('input[name="mode"]').forEach(input => input.addEventListener('change', () => {
+      const repair = input.value === 'repair';
+      note.textContent = repair ? 'For stale context or a recurring mistake: preserve the setup and verify the affected parts.' : 'For a new project or an existing codebase that needs a reliable agent setup.';
+      panels.forEach((panel, i) => {
+        panel.innerHTML = originals[i];
+        if (!repair) return;
+        const [title, description, bullets, outcome] = repairs[i];
+        panel.querySelector('.step-count').textContent = `0${i + 1} / 06 · Targeted repair`;
+        panel.querySelector('h2').textContent = title;
+        panel.querySelector('h2 + p').textContent = description;
+        panel.querySelectorAll('li').forEach((li,j) => li.textContent = bullets[j]);
+        panel.querySelector('.outcome span').textContent = 'You leave with';
+        panel.querySelector('.outcome p').textContent = outcome;
+      });
+      show(current);
+    }));
+    document.documentElement.classList.add('enhanced');
+    show(0,false);
+  })();
+</script>
+</body>
+</html>

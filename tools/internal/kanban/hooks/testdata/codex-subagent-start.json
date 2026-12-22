@@ -1,0 +1,11 @@
+{
+  "session_id": "01a0feea-d697-7c90-a466-c5c219efb0cb",
+  "turn_id": "01a0feeb-8ea1-7a92-b91a-eb7e54433917",
+  "transcript_path": "{{CODEX_SESSIONS}}\\rollout-2026-10-02T18-20-45-01a0feeb-8e1a-7a51-9b4b-2896c213cd30.jsonl",
+  "cwd": "{{PROJECT}}",
+  "hook_event_name": "SubagentStart",
+  "model": "gpt-6-luna",
+  "permission_mode": "bypassPermissions",
+  "agent_id": "01a0feeb-8e1a-7a51-9b4b-2896c213cd30",
+  "agent_type": "default"
+}

@@ -1,0 +1,15 @@
+{
+  "session_id": "a5049905-b2ff-4a0a-aec1-822c962fa9d1",
+  "transcript_path": "{{CLAUDE_PROJECTS}}\\a5049905-b2ff-4a0a-aec1-822c962fa9d1.jsonl",
+  "cwd": "{{PROJECT}}\\.claude\\worktrees\\agent-ad38b2c54bf40f475",
+  "prompt_id": "c832f018-ecfa-4791-8116-53c908c0dadf",
+  "permission_mode": "default",
+  "agent_id": "ad38b2c54bf40f475",
+  "agent_type": "claude",
+  "hook_event_name": "SubagentStop",
+  "stop_hook_active": false,
+  "agent_transcript_path": "{{CLAUDE_PROJECTS}}\\a5049905-b2ff-4a0a-aec1-822c962fa9d1\\subagents\\agent-ad38b2c54bf40f475.jsonl",
+  "last_assistant_message": "done",
+  "background_tasks": [],
+  "session_crons": []
+}

@@ -1,0 +1,14 @@
+{
+  "session_id": "01a10c62-2522-7372-a013-ccf25871884b",
+  "turn_id": "01a10c62-3e0b-7493-8bce-277c8d99d611",
+  "transcript_path": "{{CODEX_SESSIONS}}\\rollout-2026-10-05T09-05-21-01a10c62-2522-7372-a013-ccf25871884b.jsonl",
+  "agent_transcript_path": "{{CODEX_SESSIONS}}\\rollout-2026-10-05T09-05-27-01a10c62-3d9a-7410-b934-b8b94f4fe9b8.jsonl",
+  "cwd": "{{PROJECT}}",
+  "hook_event_name": "SubagentStop",
+  "model": "gpt-6-luna",
+  "permission_mode": "bypassPermissions",
+  "stop_hook_active": false,
+  "agent_id": "01a10c62-3d9a-7410-b934-b8b94f4fe9b8",
+  "agent_type": "default",
+  "last_assistant_message": "SS-11, UP-22, SA-33"
+}

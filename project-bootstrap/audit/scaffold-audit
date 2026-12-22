@@ -1,0 +1,120 @@
+#!/bin/sh
+# scaffold-audit launcher for macOS, Linux, and Git Bash. Senses the platform and runs the
+# matching prebuilt binary; nothing is interpreted and nothing needs installing.
+#
+# One launcher and one binary serve Claude Code and Codex. The client is the project folder this
+# launcher is in (.claude or .codex), else the "client" file beside it (an installed skill),
+# else $SCAFFOLD_AUDIT_CLIENT, else claude. The binary is told through that variable.
+#
+# Binary lookup, in order (first hit wins):
+#   1. bin/ next to this launcher     a project that committed the binary, e.g. for CI
+#   2. the skill installed into this project: ../skills (Claude), ../../.agents/skills (Codex)
+#   3. the skill installed for the user: $CLAUDE_CONFIG_DIR or ~/.claude, then ~/.agents
+#      (Claude); ~/.agents, then $CODEX_HOME or ~/.codex (Codex)
+# Codex projects may hold the binary under its older name, codex-audit-*.
+# On arm64 the amd64 binary is a fallback (Apple silicon and Windows on ARM run it).
+#
+# When this launcher lives at <project>/.claude or .codex/scaffold-audit/, it audits that project,
+# whatever the working directory, unless you pass --root yourself or ask for `selftest`.
+# All arguments pass through: the audit ([--root DIR] [--quiet]) or a subcommand: `selftest`,
+# `secrets [--stdin]`, `worktrees`, `worktrees new`, `knowledge`, `knowledge learn`, `land`,
+# `knowledge diff`, `knowledge reviewed`, `sweep`, `scaffold-commit`, `migrate`, `init`, `render`,
+# `hooks install`, `probe`, `fresh-clone`, or `check`. Each prints its own usage.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+os=$(uname -s | tr '[:upper:]' '[:lower:]')
+arch=$(uname -m)
+case "$os" in
+  darwin*) os=darwin ;;
+  linux*) os=linux ;;
+  mingw*|msys*|cygwin*) os=windows ;;
+esac
+case "$arch" in
+  x86_64|amd64) arch=amd64 ;;
+  aarch64|arm64) arch=arm64 ;;
+esac
+ext=""
+[ "$os" = windows ] && ext=".exe"
+
+project=""; client=""
+case "$(basename "$(dirname "$here")")" in
+  .claude) client=claude; project=$(dirname "$(dirname "$here")") ;;
+  .codex) client=codex; project=$(dirname "$(dirname "$here")") ;;
+esac
+[ -z "$client" ] && [ -f "$here/client" ] && client=$(tr -d ' \r\n' < "$here/client")
+[ -z "$client" ] && client="${SCAFFOLD_AUDIT_CLIENT:-}"
+[ "$client" = codex ] || client=claude
+SCAFFOLD_AUDIT_CLIENT=$client
+export SCAFFOLD_AUDIT_CLIENT
+
+names="scaffold-audit-$os-$arch$ext"
+[ "$client" = codex ] && names="$names codex-audit-$os-$arch$ext"
+if [ "$arch" = arm64 ]; then
+  names="$names scaffold-audit-$os-amd64$ext"
+  [ "$client" = codex ] && names="$names codex-audit-$os-amd64$ext"
+fi
+explicit=0
+for a in "$@"; do
+  case "$a" in --root|--root=*|-root|-root=*|selftest) explicit=1 ;; esac
+done
+if [ -n "$project" ] && [ "$explicit" = 0 ]; then
+  set -- --root "$project" "$@"
+fi
+
+# need: the landing command about to run, which a committed binary may predate. Each
+# candidate binary is asked for it (`capabilities`); one that lacks it is skipped.
+need=""; first=""; second=""; skip=0
+for a in "$@"; do
+  if [ "$skip" = 1 ]; then skip=0; continue; fi
+  case "$a" in
+    --root|-root) skip=1; continue ;;
+    -*) continue ;;
+  esac
+  if [ -z "$first" ]; then first=$a; else second=$a; break; fi
+done
+case "$first" in
+  land|sweep|scaffold-commit|migrate|init|render|probe|fresh-clone|check) need=$first ;;
+  worktrees) [ "$second" = new ] && need=worktrees-new ;;
+  knowledge) case "$second" in learn|diff|reviewed) need=knowledge-$second ;; esac ;;
+  hooks) [ "$second" = install ] && need=hooks-install ;;
+esac
+
+skill=skills/project-bootstrap/audit/bin
+if [ "$client" = codex ]; then
+  dir2="$here/../../.agents/$skill"; dir3="$HOME/.agents/$skill"; dir4="${CODEX_HOME:-$HOME/.codex}/$skill"
+else
+  dir2="$here/../$skill"; dir3="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/$skill"; dir4="$HOME/.agents/$skill"
+fi
+bin=""; stale=""
+for dir in "$here/bin" "$dir2" "$dir3" "$dir4"; do
+  for n in $names; do
+    [ -f "$dir/$n" ] || continue
+    [ -x "$dir/$n" ] || chmod +x "$dir/$n" 2>/dev/null || true
+    if [ -n "$need" ] && ! "$dir/$n" capabilities 2>/dev/null | grep -qx -- "$need"; then
+      [ -n "$stale" ] || stale="$dir"
+      break
+    fi
+    bin="$dir/$n"
+    break 2
+  done
+done
+
+if [ -n "$bin" ]; then
+  exec "$bin" "$@"
+fi
+# Exit 2 from a hook tells the client to keep the agent running, so the check hook fails with 1.
+cannot=2
+if [ "$need" = check ]; then
+  for a in "$@"; do [ "$a" = --hook ] && cannot=1; done
+fi
+if [ -n "$stale" ]; then
+  echo "scaffold-audit: the binary in $stale predates \"$need\"; run the project-bootstrap skill's migrate to refresh $here/bin, or remove that bin/ (REPAIR)" >&2
+  exit "$cannot"
+fi
+
+echo "scaffold-audit: no binary for $os-$arch. Looked for $names in:" >&2
+echo "  $here/bin/" >&2
+for dir in "$dir2" "$dir3" "$dir4"; do echo "  $dir/" >&2; done
+echo "Install the project-bootstrap skill, or copy that binary into $here/bin/ (CI needs its" >&2
+echo "platform's binary committed there). Maintainers build all platforms with tools/build.sh." >&2
+exit "$cannot"

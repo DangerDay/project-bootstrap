@@ -1,0 +1,7 @@
+{
+  "session_id": "a5049905-b2ff-4a0a-aec1-822c962fa9d1",
+  "transcript_path": "{{CLAUDE_PROJECTS}}\\a5049905-b2ff-4a0a-aec1-822c962fa9d1.jsonl",
+  "cwd": "{{PROJECT}}",
+  "hook_event_name": "SessionStart",
+  "source": "startup"
+}

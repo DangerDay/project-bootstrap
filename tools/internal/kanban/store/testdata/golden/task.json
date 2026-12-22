@@ -1,0 +1,43 @@
+{
+  "schema": 4,
+  "id": 12,
+  "kind": "task",
+  "title": "Add --json flag to export",
+  "badges": [
+    "draft"
+  ],
+  "why": "Users want to pipe export output into jq.",
+  "goal": "export supports --json with the same fields as the table output.",
+  "done_when": [
+    "npm test passes with a new --json test"
+  ],
+  "constraints": [
+    {
+      "text": "No new runtime deps",
+      "source": "AGENTS.md"
+    }
+  ],
+  "scope": [
+    "src/export/"
+  ],
+  "start_here": [
+    "src/export/table.go renderTable(): add the --json branch beside it",
+    "src/export/table_test.go: copy the \"renders a table\" test"
+  ],
+  "waits_on": [],
+  "ask": null,
+  "options": [],
+  "recommendation": null,
+  "reply": null,
+  "agent": null,
+  "branch": null,
+  "landed": null,
+  "outcome": null,
+  "reopened_from": null,
+  "cost": {
+    "tokens": 0,
+    "usd": null
+  },
+  "created": "2026-10-02T14:00:00Z",
+  "updated": "2026-10-02T14:05:00Z"
+}

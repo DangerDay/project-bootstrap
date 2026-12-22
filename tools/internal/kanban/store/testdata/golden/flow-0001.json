@@ -1,0 +1,43 @@
+{
+  "schema": 4,
+  "id": 1,
+  "kind": "task",
+  "title": "Add --json flag to export",
+  "badges": [],
+  "why": "Users want to pipe export output into jq.",
+  "goal": "export supports --json with the same fields as the table output.",
+  "done_when": [
+    "npm test passes with a new --json test"
+  ],
+  "constraints": [
+    {
+      "text": "No new runtime deps",
+      "source": "AGENTS.md"
+    }
+  ],
+  "scope": [
+    "src/export/"
+  ],
+  "start_here": [],
+  "waits_on": [],
+  "ask": null,
+  "options": [],
+  "recommendation": null,
+  "reply": null,
+  "agent": {
+    "label": "k1-add-json-flag-sonnet",
+    "model": "sonnet",
+    "client": "claude",
+    "started": "2026-10-02T14:10:00Z"
+  },
+  "branch": "worktree-agent-a1b2",
+  "landed": "a1b2c3d",
+  "outcome": "landed",
+  "reopened_from": null,
+  "cost": {
+    "tokens": 0,
+    "usd": null
+  },
+  "created": "2026-10-02T14:00:00Z",
+  "updated": "2026-10-02T14:20:00Z"
+}

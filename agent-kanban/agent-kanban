@@ -1,0 +1,33 @@
+#!/bin/sh
+# agent-kanban launcher for macOS, Linux, and Git Bash. Runs the prebuilt binary in the bin/
+# folder next to this launcher; nothing is interpreted and nothing needs installing.
+# On arm64 the amd64 binary is a fallback (Apple silicon and Windows on ARM run it).
+# All arguments pass through. Start with: agent-kanban init
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+os=$(uname -s | tr '[:upper:]' '[:lower:]')
+arch=$(uname -m)
+case "$os" in
+  darwin*) os=darwin ;;
+  linux*) os=linux ;;
+  mingw*|msys*|cygwin*) os=windows ;;
+esac
+case "$arch" in
+  x86_64|amd64) arch=amd64 ;;
+  aarch64|arm64) arch=arm64 ;;
+esac
+ext=""
+[ "$os" = windows ] && ext=".exe"
+names="agent-kanban-$os-$arch$ext"
+[ "$arch" = arm64 ] && names="$names agent-kanban-$os-amd64$ext"
+
+for n in $names; do
+  if [ -f "$here/bin/$n" ]; then
+    [ -x "$here/bin/$n" ] || chmod +x "$here/bin/$n" 2>/dev/null || true
+    exec "$here/bin/$n" "$@"
+  fi
+done
+
+echo "agent-kanban: no binary for $os-$arch. Looked for $names in $here/bin/" >&2
+echo "Reinstall the agent-kanban skill, or build it with tools/build.sh." >&2
+exit 2
