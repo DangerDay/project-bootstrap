@@ -85,8 +85,9 @@ echo   %HERE%bin\ 1>&2
 echo   %DIR2%\ 1>&2
 echo   %DIR3%\ 1>&2
 echo   %DIR4%\ 1>&2
-echo Install the project-bootstrap skill, or copy that binary into %HERE%bin\ (CI needs its 1>&2
-echo platform's binary committed there). Maintainers build all platforms with tools\build.ps1. 1>&2
+echo Install the project-bootstrap skill, which downloads the binaries from its release. A project 1>&2
+echo whose CI runs this audit can commit that binary to bin\ beside its own copy of this launcher. 1>&2
+echo In a checkout of the skill's repository, build them with tools\build.ps1. 1>&2
 exit /b %CANNOT%
 
 :run

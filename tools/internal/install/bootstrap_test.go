@@ -49,6 +49,29 @@ func TestPOSIXBuildInputsUseLF(t *testing.T) {
 	}
 }
 
+// buildMissingAudit puts this platform's audit binary into a staged bundle that has none. Git
+// holds only checksums, so a fresh clone has no binaries until tools/build.sh runs. A binary
+// that was built, as in CI, is the one tested.
+func buildMissingAudit(t *testing.T, repo, bin string) {
+	t.Helper()
+	name := "scaffold-audit-" + runtime.GOOS + "-" + runtime.GOARCH
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	path := filepath.Join(bin, name)
+	if _, err := os.Stat(path); err == nil {
+		return
+	} else if !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	build := exec.Command("go", "build", "-mod=vendor", "-buildvcs=false", "-o", path, "./cmd/scaffold-audit")
+	build.Dir = filepath.Join(repo, "tools")
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("building %s: %v\n%s", name, err, out)
+	}
+}
+
 // Test the actual distributable: local Markdown links must resolve after staging,
 // and the platform launcher must find its bundled executable from an unrelated cwd.
 func TestBootstrapStagedResources(t *testing.T) {
@@ -95,6 +118,7 @@ func TestBootstrapStagedResources(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
+			buildMissingAudit(t, repo, filepath.Join(bundle, "audit", "bin"))
 			launcher := filepath.Join(bundle, "audit", "scaffold-audit")
 			cwd := t.TempDir()
 			// A binary copied a moment ago can fail to start while a virus scanner holds it, which

@@ -115,6 +115,7 @@ fi
 echo "scaffold-audit: no binary for $os-$arch. Looked for $names in:" >&2
 echo "  $here/bin/" >&2
 for dir in "$dir2" "$dir3" "$dir4"; do echo "  $dir/" >&2; done
-echo "Install the project-bootstrap skill, or copy that binary into $here/bin/ (CI needs its" >&2
-echo "platform's binary committed there). Maintainers build all platforms with tools/build.sh." >&2
+echo "Install the project-bootstrap skill, which downloads the binaries from its release. A project" >&2
+echo "whose CI runs this audit can commit that binary to bin/ beside its own copy of this launcher." >&2
+echo "In a checkout of the skill's repository, build them with tools/build.sh." >&2
 exit "$cannot"
