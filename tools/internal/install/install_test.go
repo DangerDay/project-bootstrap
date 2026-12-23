@@ -694,9 +694,11 @@ func TestProfilesInstallCorrectVariantsAndAllResources(t *testing.T) {
 	}
 }
 
+// The skill here has no binaries: with the real ones, Main would download what a fresh clone lacks.
 func TestMainReportsErrorsAndExitCodes(t *testing.T) {
-	repo := repoDir(t)
 	root := canonicalTempDir(t)
+	repo := filepath.Join(root, "repo")
+	fakeRepo(t, repo, "agent-kanban")
 	dest := filepath.Join(root, "skills")
 
 	var stdout, stderr bytes.Buffer
