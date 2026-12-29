@@ -10,7 +10,8 @@ const put = (k, v) => Object.defineProperty(globalThis, k, { value: v, configura
 const noop = () => {};
 const context = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'measureText' ? () => ({ width: 30 }) : noop), set: (t, k, v) => { t[k] = v; return true; } });
 const element = () => ({ width: 0, height: 0, style: {}, dataset: {}, setAttribute: noop, getContext: context });
-const listen = { addEventListener: (k, f) => { (listeners[k] ||= []).push(f); }, removeEventListener: noop };
+// capture listeners run before the others, as they do on a page
+const listen = { addEventListener: (k, f, capture) => { const l = (listeners[k] ||= []); if (capture) l.unshift(f); else l.push(f); }, removeEventListener: noop };
 put('performance', { now: () => now });
 put('requestAnimationFrame', (f) => { frames.push(f); return frames.length; });
 put('cancelAnimationFrame', noop);
@@ -23,6 +24,12 @@ put('document', { hidden: false, body: {}, documentElement: { clientWidth: 1200,
 const src = fs.readFileSync(process.argv[2], 'utf8');
 const { createCats, catKit } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 
+// The page's own keyboard shortcuts, taken from app.js as they are.
+const app = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const onKeySrc = app.match(/^function onKey\(e\) \{\r?\n[\s\S]*?^\}/m)[0];
+const pageKeys = (actions) => new Function('actions', '$', 'popoverOpen', 'board', 'drawer', 'store', onKeySrc + '\nreturn onKey;')(
+  actions, () => ({ hidden: true }), () => false, {}, {}, { ui: {} });
+
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
 const LANES = ['ready', 'in_flight', 'waiting_on_me', 'done'];
 const lanes = LANES.map((lane, i) => ({ lane, rect: rect(12 + i * 296, 60, 12 + i * 296 + 284, 890) }));
@@ -31,7 +38,8 @@ const CARDS = [card('r1', 'ready', 110), card('f1', 'in_flight', 110), card('f2'
 
 function start(s, opts = {}) {
   seed = s; frames = []; timers = []; listeners = {};
-  const saved = [];
+  const saved = [], added = [];
+  document.addEventListener('keydown', pageKeys({ quickAdd: () => added.push(now) })); // before the cats, as in app.js
   const cats = createCats({
     canvas: element(), roster: [{ name: 'Miso', coat: 'black', personality: 'curious' }, { name: 'Bean', coat: 'calico', personality: 'curious' }],
     board: { getCards: () => CARDS, getLanes: () => lanes, getAvoidRects: () => [rect(0, 0, 1200, 50)], subscribe: () => noop },
@@ -49,7 +57,13 @@ function start(s, opts = {}) {
     return until ? null : cats.debug();
   };
   const send = (k, e) => { for (const f of listeners[k] || []) f(e); };
-  return { cats, run, send, saved };
+  const press = (key, o = {}) => {
+    const e = { key, target: null, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...o };
+    send('keydown', e);
+    return e;
+  };
+  const type = (text, o) => { for (const ch of text) { now += 100; press(ch, o); } };
+  return { cats, run, send, saved, press, type, added };
 }
 const by = (d, name) => d.cats.find((c) => c.name === name);
 const only = (B, name) => { assert.ok(B.cats.spawn({ regular: name, noKitten: true }), name + ' arrives'); };
@@ -74,6 +88,54 @@ const tests = {
     const B = start(5);
     only(B, 'Lucy');
     assert.equal(B.cats.spawn({ regular: 'Lucy' }), null);
+  },
+  'typing a name brings that cat, and typing it again does not bring a second one'() {
+    for (const name of ['Buster', 'Korben', 'Z', 'Lucy']) {
+      for (const text of [name.toLowerCase(), name.toUpperCase()]) {
+        const B = start(3);
+        B.type(text);
+        const here = () => B.cats.debug().cats.filter((c) => c.name === name).length;
+        assert.equal(here(), 1, text + ' brings ' + name);
+        B.type(text);
+        assert.equal(here(), 1, text + ' again');
+        assert.equal(B.added.length, 0, text + ' leaves the add-card box shut');
+      }
+    }
+  },
+  'a name still counts after other letters, and brings a cat to a full board'() {
+    const B = start(3);
+    B.type('buster'); B.type('z'); B.type('lucy');
+    B.type('kkorben');
+    assert.ok(by(B.cats.debug(), 'Korben'));
+    assert.equal(B.added.length, 0);
+  },
+  'n still opens the add-card box whenever it does not finish a name'() {
+    const B = start(3);
+    B.type('n');
+    assert.equal(B.added.length, 1, 'by itself');
+    B.type('N');
+    assert.equal(B.added.length, 2, 'as a capital');
+    B.type('korbn');
+    assert.equal(B.added.length, 3, 'after a near miss');
+    B.type('korbe'); now += 5000; B.type('n');
+    assert.equal(B.added.length, 4, 'long after a half-typed name');
+    B.type('korben');
+    assert.equal(B.added.length, 4, 'but not at the end of the name');
+    B.type('n');
+    assert.equal(B.added.length, 5, 'and again right after it');
+  },
+  'with the cats off, n is only the shortcut'() {
+    const B = start(3);
+    B.cats.setEnabled(false);
+    B.type('korben');
+    assert.equal(B.added.length, 1);
+    assert.equal(by(B.cats.debug(), 'Korben'), undefined);
+  },
+  'undo, a held key and typing in a text box call nobody'() {
+    const B = start(3);
+    B.press('z', { ctrlKey: true }); B.press('z', { metaKey: true }); B.press('z', { repeat: true });
+    B.type('lucy', { target: { tagName: 'INPUT' } });
+    assert.equal(B.cats.debug().cats.length, 0);
   },
   'Z is bigger than Lucy in every pose, on the same floor line'() {
     const kit = catKit({ k: 1 });

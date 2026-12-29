@@ -25,6 +25,7 @@ const REGULARS = [
   { name: 'Z', coat: 'gray', eyes: 'y', personality: 'sleepy', size: 'big', own: 'lap', fan: { speed: 62, reach: 40, wiggle: 1.1, lift: 4 } },
   { name: 'Lucy', coat: 'silver', eyes: 'b', personality: 'curious', size: 'small', own: 'wander', fan: { speed: 105, reach: 20, wiggle: 0.45, lift: 11 } },
 ];
+const CALL_GAP = 3000; // ms between letters before a half-typed name is forgotten
 const REGULAR_ODDS = 0.45; // of the arrivals that are not Buster
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 const RAINBOW = ['#e5534b', '#e8923a', '#f0c040', '#6ac46a', '#5b8def', '#9b6bdf'];
@@ -929,7 +930,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
   let nextId = 1, running = false, rafId = 0, idleId = 0, lastTs = 0, skip = false, accum = 0;
   let hoverCat = null, holdStart = 0, holdAnchor = { x: 0, y: 0 }, prevCursor = null, cursorSet = false;
   let refreshQueued = false, forceFull = true, unsub = null, hiddenAt = 0;
-  let shiftDown = false, konamiI = 0, busterI = 0, clicks = [], audio = null, destroyed = false;
+  let shiftDown = false, konamiI = 0, typed = '', typedAt = 0, clicks = [], audio = null, destroyed = false;
   let sceneReq = null; // a frozen staged scene (mock and demo only)
   const afterRefresh = [];
   const still = () => S.calm || (S.reduced === null ? !!mq.matches : S.reduced);
@@ -2240,17 +2241,28 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k === KONAMI[konamiI]) { konamiI++; if (konamiI === KONAMI.length) { konamiI = 0; startRainbow(); } }
     else konamiI = k === KONAMI[0] ? 1 : 0;
-    // typing his name calls Buster
-    if (k === BUSTER.name.toLowerCase()[busterI]) { busterI++; if (busterI === BUSTER.name.length) { busterI = 0; summonBuster(); } }
-    else busterI = k === 'b' ? 1 : 0;
+    // typing a visitor's name calls him or her
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || k === 'Shift') return;
+    const t = performance.now();
+    typed = k.length === 1 ? ((t - typedAt > CALL_GAP ? '' : typed) + k).slice(-12) : '';
+    typedAt = t;
+    const who = [BUSTER, ...REGULARS].find((q) => typed.endsWith(q.name.toLowerCase()));
+    if (!who) return;
+    typed = '';
+    // The last letter belongs to the name: the page skips its own shortcut on a handled key.
+    if (summon(who)) e.preventDefault();
   }
-  // Buster, called by name: he walks in wearing his banana hat, or, already here, puts it on and
-  // answers to his name
-  function summonBuster() {
-    if (!S.enabled) return;
-    const b = cats.find((c) => c.buster && !c.dead);
-    if (b) { b.hat = 'banana'; say(b, BUSTER.name, 2.4); startLoop(); return; }
-    spawnCat({ buster: true, hat: 'banana', force: true });
+  // A visitor called by name walks in or, already here, answers to it. Buster wears his banana hat
+  // for it. False when nobody can come.
+  function summon(who) {
+    if (!S.enabled) return false;
+    const buster = who === BUSTER;
+    const c = cats.find((q) => !q.dead && (buster ? q.buster : q.own && q.name === who.name));
+    if (!c) return !!spawnCat(buster ? { buster, hat: 'banana', force: true } : { regular: who.name, force: true });
+    if (buster) c.hat = 'banana';
+    say(c, who.name, 2.4);
+    startLoop();
+    return true;
   }
   function onKeyUp(e) { if (e.key === 'Shift') { shiftDown = false; updateLaser(); } }
   function onBlur() { shiftDown = false; E.laser.on = false; }
@@ -2627,7 +2639,8 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
   document.addEventListener('pointermove', onMove, { passive: true });
   document.addEventListener('pointerdown', onDown, { passive: true });
   document.documentElement.addEventListener('pointerleave', onLeave);
-  document.addEventListener('keydown', onKeyDown);
+  // capture: a name's last letter has to be claimed before the page's shortcuts see it
+  document.addEventListener('keydown', onKeyDown, true);
   document.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onVisibility);
@@ -2759,7 +2772,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerdown', onDown);
       document.documentElement.removeEventListener('pointerleave', onLeave);
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibility);
