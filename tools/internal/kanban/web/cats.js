@@ -18,6 +18,14 @@ const PERSONALITIES = ['sleepy', 'curious', 'zoomies'];
 // board, never two of him at once: about one arrival in three, in a random hat each visit. He is
 // not part of a board's roster.
 const BUSTER = { name: 'Buster', coat: 'tuxedo', eyes: 'g', personality: 'sleepy', mark: 'blaze', odds: 0.33 };
+// Three more real cats who visit every board the same way, one of each at most, and are not part of
+// a board's roster either. own is what each one comes to do; fan is how a cat takes to the laser.
+const REGULARS = [
+  { name: 'Korben', coat: 'orange', eyes: 'g', personality: 'zoomies', own: 'wheel' },
+  { name: 'Z', coat: 'gray', eyes: 'y', personality: 'sleepy', size: 'big', own: 'lap', fan: { speed: 62, reach: 40, wiggle: 1.1, lift: 4 } },
+  { name: 'Lucy', coat: 'silver', eyes: 'b', personality: 'curious', size: 'small', own: 'wander', fan: { speed: 105, reach: 20, wiggle: 0.45, lift: 11 } },
+];
+const REGULAR_ODDS = 0.45; // of the arrivals that are not Buster
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 const RAINBOW = ['#e5534b', '#e8923a', '#f0c040', '#6ac46a', '#5b8def', '#9b6bdf'];
 // the Konami cat's trail: six one-pixel bands from the middle of its body, 60 pixels long
@@ -338,13 +346,17 @@ part('crouchPaws', ['ww...........ww']);
 const WALK_D = [-2, -1, 0, 1, 2, 1, -1, -2];
 const WALK_UP = [0, 0, 0, 0, 0, 1, 1, 1];
 const WALK_HIPS = [{ x: 4, ph: 2 }, { x: 6, ph: 6, far: true }, { x: 13, ph: 4, far: true }, { x: 15, ph: 0 }];
-const standLegs = () => limbRows(WALK_HIPS.map((L, i) => ({ x0: L.x, y0: 0, x1: L.x + (i === 1 ? 1 : i === 2 ? -1 : 0), y1: 3, far: L.far, thin: true })), 24, 4);
+// Two builds besides the usual one: columns and rows added to (or taken from) the middle of the
+// body. The head keeps its size, so a big cat reads as big, not as a close-up.
+const BUILD = { big: { c: 4, r: 3 }, small: { c: -2, r: -1 } };
+const longer = (s, i) => (i > 1 && BUILD[s.g] ? BUILD[s.g].c : 0); // hind legs move with the rump
+const standLegs = (s) => limbRows(WALK_HIPS.map((L, i) => { const x = L.x + longer(s, i); return { x0: x, y0: 0, x1: x + (i === 1 ? 1 : i === 2 ? -1 : 0), y1: 3, far: L.far, thin: true }; }), 28, 4);
 const mod = (n, m) => ((Math.floor(n) % m) + m) % m;
-function walkLegs(f) {
-  return limbRows(WALK_HIPS.map((L) => {
-    const ph = mod(f + L.ph, 8), d = WALK_D[ph], up = WALK_UP[ph];
-    return { x0: L.x, y0: 0, x1: L.x + d, y1: 3 - up, far: L.far, thin: true };
-  }), 24, 4);
+function walkLegs(s) {
+  return limbRows(WALK_HIPS.map((L, i) => {
+    const ph = mod((s.f || 0) + L.ph, 8), d = WALK_D[ph], up = WALK_UP[ph], x = L.x + longer(s, i);
+    return { x0: x, y0: 0, x1: x + d, y1: 3 - up, far: L.far, thin: true };
+  }), 28, 4);
 }
 // Run: a 4-frame gallop (stretch, front strike, gather, hind strike). Per frame: body rise
 // (negative is up, the two flight phases), tail frame, and the paw [x, y] of each leg
@@ -355,19 +367,19 @@ const RUN = [
   { by: -1, t: 0, paws: [[7, 3], [8, 3], [9, 3], [11, 3]] },
   { by: 0, t: 1, paws: [[0, 2], [2, 3], [14, 3], [15, 4]] },
 ];
-function runLegs(f) {
-  const R = RUN[mod(f, 4)];
-  return limbRows(WALK_HIPS.map((L, i) => ({ x0: L.x, y0: 0, x1: R.paws[i][0], y1: R.paws[i][1], far: L.far, thin: true })), 24, 5);
+function runLegs(s) {
+  const R = RUN[mod(s.f || 0, 4)];
+  return limbRows(WALK_HIPS.map((L, i) => ({ x0: L.x + longer(s, i), y0: 0, x1: R.paws[i][0] + longer(s, i), y1: R.paws[i][1], far: L.far, thin: true })), 28, 5);
 }
 
 // Poses: w,h fill box; ax body centre column (the cat's x). layers draw in order and may be a
 // function of the spec (f is the frame index). The ground line is the row below the box.
 const POSE = {
   sit: { w: 19, h: 16, ax: 7, layers: [['tail', 'sitTail', 12, 7], ['part', 'sitBody', 0, 7], ['head', 'hF', 0, 0]] },
-  stand: { w: 20, h: 14, ax: 10, layers: [['tail', 'standTail', 15, 0], ['rows', standLegs(), 0, 10], ['part', 'standBody', 3, 5], ['head', 'hR', 0, 0]] },
+  stand: { w: 20, h: 14, ax: 10, layers: (s) => [['tail', 'standTail', 15, 0], ['legs', standLegs(s), 0, 10], ['part', 'standBody', 3, 5], ['head', 'hR', 0, 0]] },
   walk: {
     w: 20, h: 14, ax: 10,
-    layers: (s) => [['tail', 'standTail', 15, 0, (s.f >> 2) & 1], ['rows', walkLegs(s.f || 0), 0, 10], ['part', 'standBody', 3, 5], ['head', 'hR', 0, 0]],
+    layers: (s) => [['tail', 'standTail', 15, 0, (s.f >> 2) & 1], ['legs', walkLegs(s), 0, 10], ['part', 'standBody', 3, 5], ['head', 'hR', 0, 0]],
   },
   crouch: { w: 21, h: 10, ax: 10, layers: [['tail', 'crouchTail', 15, 7], ['part', 'standBody', 3, 5], ['part', 'crouchPaws', 2, 9], ['head', 'hR', 0, 1]] },
   // wall poses: ax is the wall column, ay the row of the grip (for pulls, the card's top edge)
@@ -428,13 +440,30 @@ const POSE = {
     w: 24, h: 14, ax: 11,
     layers: (s) => {
       const R = RUN[mod(s.f || 0, 4)];
-      return [['tail', 'runTail', 17, 4 + R.by, R.t], ['rows', runLegs(s.f || 0), 0, 9 + R.by], ['part', 'standBody', 3, 5 + R.by], ['head', 'hR', 0, R.by]];
+      return [['tail', 'runTail', 17, 4 + R.by, R.t], ['legs', runLegs(s), 0, 9 + R.by], ['part', 'standBody', 3, 5 + R.by], ['head', 'hR', 0, R.by]];
     },
   },
 };
 
 // poses still waiting for their own art borrow the nearest finished one
 const POSE_STANDIN = {};
+// where each pose takes the extra columns and rows of a build: after this column and this row.
+// ax: how much of the width goes in front of the anchor; hx, hy: how the head moves with it.
+// Poses not listed (a leap, mostly) are over too fast to need it.
+const FIT = {
+  sit: { col: 8, row: 10, ax: 0.5 }, groom: { col: 8, row: 10, ax: 0.5 },
+  stand: { col: 9, row: 7, ax: 0.5 }, walk: { col: 9, row: 7, ax: 0.5 }, run: { col: 9, row: 7, ax: 0.5 }, fall: { col: 10, row: 7, ax: 0.5 },
+  crouch: { col: 9, row: 6, ax: 0.5 }, pull2: { col: 9, row: 6, ax: 0.5 }, pull1: { col: 8, row: 5, ax: 1 },
+  stretch: { col: 11, row: 8, ax: 0.5 }, startle: { col: 10, row: 5, ax: 0.5 },
+  sleep: { col: 10, row: 6, ax: 0.5, hy: 1 }, loaf: { col: 8, row: 7, ax: 0.5 },
+  cling: { col: 6, row: 11, ax: 0, hx: 0.5 }, climb: { col: 6, row: 11, ax: 0, hx: 0.5 }, pull0: { col: 7, row: 11, ax: 0, hx: 0.5 },
+};
+// where column (or row) v lands once n of them are added after, or taken out after, at
+function spread(v, at, n) {
+  if (v < at || (v === at && n < 0)) return [v];
+  if (v === at) return Array.from({ length: n + 1 }, (_, i) => v + i);
+  return n < 0 && v <= at - n ? [] : [v + n];
+}
 for (const [p, n] of [['walk', 8], ['run', 4], ['climb', 4], ['sleep', 2]]) POSE[p].frames = n;
 
 // Hats sit on the crown with the last row across the ears; ax is the hat column over the crown.
@@ -639,23 +668,27 @@ export const BUSTER_HATS = ['banana', 'strawberry', 'frog', 'beanie', 'tophat', 
 
 
 const GRIDS = new Map();
-// spec: { p: pose, t: tail frame, h: head variant, a: hat, s: scarf, m: marking }
+// spec: { p: pose, t: tail frame, h: head variant, a: hat, s: scarf, m: marking, g: build }
 function frameGrid(spec) {
-  const key = `${spec.p}|${spec.f || 0}|${spec.t || 0}|${spec.h || ''}|${spec.a || ''}|${spec.s ? 1 : 0}|${spec.m || ''}`;
+  const key = `${spec.p}|${spec.f || 0}|${spec.t || 0}|${spec.h || ''}|${spec.a || ''}|${spec.s ? 1 : 0}|${spec.m || ''}|${spec.g || ''}`;
   let f = GRIDS.get(key);
   if (f) return f;
   const P = POSE[spec.p] || POSE[POSE_STANDIN[spec.p]] || POSE.sit, M = 14;
   const layers = typeof P.layers === 'function' ? P.layers(spec) : P.layers;
-  const W = P.w + M * 2, H = P.h + M * 2;
+  const F = BUILD[spec.g] && FIT[spec.p], nc = F ? BUILD[spec.g].c : 0, nr = F ? BUILD[spec.g].r : 0;
+  const W = P.w + Math.max(0, nc) + M * 2, H = P.h + Math.max(0, nr) + M * 2;
   const g = Array.from({ length: H }, () => Array(W).fill('.'));
   // ring: the layer gets its own edge where it lies over fur already drawn (a tail in front)
-  const put = (rows, dx, dy, ring) => {
+  // stretch: the layer takes the build's extra columns and rows; otherwise it moves as one piece
+  const put = (rows, dx, dy, ring, stretch) => {
     const mine = new Set();
     for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y].length; x++) {
       const ch = rows[y][x];
       if (ch === '.') continue;
-      const X = x + dx + M, Y = y + dy + M;
-      if (X >= 0 && X < W && Y >= 0 && Y < H) { g[Y][X] = ch; mine.add(Y * W + X); }
+      for (const cy of stretch ? spread(y + dy, F.row, nr) : [y + dy]) for (const cx of stretch ? spread(x + dx, F.col, nc) : [x + dx]) {
+        const X = cx + M, Y = cy + M;
+        if (X >= 0 && X < W && Y >= 0 && Y < H) { g[Y][X] = ch; mine.add(Y * W + X); }
+      }
     }
     if (!ring) return;
     for (const i of mine) {
@@ -667,13 +700,19 @@ function frameGrid(spec) {
     }
   };
   let head = null;
-  for (const [kind, name, dx, dy, tv, ring] of layers) {
-    if (kind === 'rows') { put(name, dx, dy, ring); continue; }
+  for (const [kind, name, lx, ly, tv, ring] of layers) {
+    let dx = lx, dy = ly;
+    if (kind === 'rows') { put(name, dx, dy, ring, !!F); continue; }
+    if (kind === 'legs') { put(name, dx, dy + nr, ring); continue; }
     let pn = name;
     if (kind === 'tail') pn = name + (tv !== undefined ? tv : spec.t || 0);
     if (kind === 'head' && spec.h) pn = name + spec.h;
     const pt = PART[pn] || PART[name + '0'] || PART[name];
-    put(pt.rows, dx, dy, ring);
+    // the body stretches, and so does a tail wrapped round it; heads and free tails keep their shape
+    const stretch = !!F && (kind === 'part' || (kind === 'tail' && !!ring));
+    if (F && kind === 'head') { dx += Math.trunc(nc * (F.hx || 0)); dy += nr * (F.hy || 0); }
+    else if (F && !stretch) { if (dx > F.col) dx += nc; if (dy + pt.rows.length - 1 > F.row) dy += nr; }
+    put(pt.rows, dx, dy, ring, stretch);
     if (kind === 'head') head = { pt, dx, dy };
     // a blaze: white fur from the nose up between the eyes to the forehead, before anything
     // held over the face
@@ -689,7 +728,7 @@ function frameGrid(spec) {
   if (head && spec.s) {
     const { nx, nw, ny } = head.pt, y = head.dy + ny + 1;
     put([Array.from({ length: nw }, (_, i) => (i % 2 ? 'B' : 'b')).join('')], head.dx + nx, y);
-    put(['bB', 'Bb', 'bB', 'W.'].slice(0, Math.max(0, P.h - y - 1)), head.dx + nx + nw - 2, y + 1); // never below the paws
+    put(['bB', 'Bb', 'bB', 'W.'].slice(0, Math.max(0, P.h + nr - y - 1)), head.dx + nx + nw - 2, y + 1); // never below the paws
   }
   let hatTop = null;
   if (head && spec.a && ACC[spec.a]) {
@@ -705,8 +744,9 @@ function frameGrid(spec) {
   }
   const rows = g.slice(y0, y1 + 1).map((r) => r.slice(x0, x1 + 1));
   // hx,hy: the crown of the head, where hats sit and where z's, hearts and bubbles start
-  const hx = head ? head.dx + head.pt.tx + M - x0 : P.ax + M - x0, hy = hatTop !== null ? hatTop + M - y0 : head ? head.dy + head.pt.ty + M - y0 : 0;
-  f = { w: x1 - x0 + 1, h: y1 - y0 + 1, g: rows, ax: P.ax + M - x0, gy: (P.ay ?? P.h) + M - y0, hx, hy };
+  const ax = P.ax + (F ? Math.trunc(nc * F.ax) : 0), ay = P.ay === undefined ? P.h + nr : P.ay + (F && P.ay > F.row ? nr : 0);
+  const hx = head ? head.dx + head.pt.tx + M - x0 : ax + M - x0, hy = hatTop !== null ? hatTop + M - y0 : head ? head.dy + head.pt.ty + M - y0 : 0;
+  f = { w: x1 - x0 + 1, h: y1 - y0 + 1, g: rows, ax: ax + M - x0, gy: ay + M - y0, hx, hy };
   GRIDS.set(key, f);
   return f;
 }
@@ -714,6 +754,7 @@ function frameGrid(spec) {
 const COAT = {
   orange: { o: '#e8923a', s: '#c97a2e', w: '#f8dfb4', c: '#7d3f12', 1: '#e8923a', 2: '#e8923a', 3: '#c4671d', 4: '#c4671d', 5: '#c4671d' },
   gray: { o: '#9ca4b3', s: '#7d8697', w: '#eef0f4', c: '#3f4552', 1: '#9ca4b3', 2: '#9ca4b3', 3: '#737c8d', 4: '#737c8d', 5: '#737c8d' },
+  silver: { o: '#ccd1da', s: '#a7aebb', w: '#fbfcfe', c: '#4a5060', 1: '#ccd1da', 2: '#ccd1da', 3: '#adb4c1', 4: '#adb4c1', 5: '#adb4c1' }, // Lucy's own; never picked for others
   tuxedo: { o: '#3e434f', s: '#2c3039', w: '#f4f1ea', c: '#8a92a2', 1: '#3e434f', 2: '#3e434f', 3: '#3e434f', 4: '#3e434f', 5: '#3e434f', dark: true },
   calico: { o: '#f6f1e8', s: '#d9d2c5', w: '#f6f1e8', c: '#4a3f38', 1: '#e8923a', 2: '#4a423d', 3: '#e8923a', 4: '#4a423d', 5: '#f6f1e8' },
   black: { o: '#3e434f', s: '#2c3039', w: '#3e434f', c: '#8a92a2', 1: '#3e434f', 2: '#3e434f', 3: '#3e434f', 4: '#3e434f', 5: '#3e434f', dark: true },
@@ -766,6 +807,24 @@ const FXART = {
   boxFront: ['dddddddddddddddddddddd', 'cccccccccccccccccccccc', 'ccccccccccDDcccccccccc', 'ccccccccccDDcccccccccc', 'cccccccccccccccccccccc', 'cccccccccccccccccccccc', 'cccccccccccccccccccccc'],
   boxBack: ['dd....................dd', 'ddd..................ddd', '.dddddddddddddddddddddd.'],
 };
+// A running wheel on a low stand, side on: a ring with tread marks every 30 degrees. The four
+// frames turn it by a quarter of a mark each. r: outer radius, foot: the stand under it, lift: how
+// high the paws run above the floor, all in sprite pixels.
+const WHEEL = { r: 18, foot: 2, lift: 5, marks: 12, frames: 4 };
+function wheelRows(f) {
+  const n = WHEEL.r * 2, mid = WHEEL.r - 0.5, arc = (Math.PI * 2) / WHEEL.marks;
+  const g = Array.from({ length: n + WHEEL.foot }, () => Array(n).fill('.'));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const d = Math.hypot(x - mid, y - mid);
+    if (d > WHEEL.r || d < WHEEL.r - 3) continue;
+    // facing left the ground passes to the right, so the bottom of the ring does too
+    const a = Math.atan2(y - mid, x - mid) + (f / WHEEL.frames) * arc + Math.PI * 2;
+    g[y][x] = d > WHEEL.r - 1.2 ? 'M' : (a % arc) / arc < 0.3 ? 'D' : 'c';
+  }
+  for (let y = n - 2; y < n + WHEEL.foot; y++) for (let x = 0; x < n; x++) if (g[y][x] === '.' && Math.abs(x - mid) < 8 + (y - n) * 2) g[y][x] = 'M';
+  return g.map((row) => row.join(''));
+}
+for (let f = 0; f < WHEEL.frames; f++) FXART['wheel' + f] = wheelRows(f);
 const FXPAL = { q: '#8a5bd0', d: '#c9ced6', z: '#5b8def', h: '#ee8fa8', W: '#ffffff', r: '#e0534a', y: '#f2c14e', m: '#b8bec9', M: '#8f97a5', p: '#e9a3b4', c: '#c89b5f', d: '#a97b45', D: '#8a6236' };
 function paintFx(name, theme, k, flip) {
   const rows = FXART[name], L = LINE[theme] || LINE.light;
@@ -863,10 +922,10 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
   const ghosts = [];
   const ptr = { x: -999, y: -999, t: 0, inside: false };
   const sim = { t: 0, spawnIn: 20, lastForced: -999, hintDone: !!lsGet(HINT_KEY), landed: 0, noSpawnUntil: 0 };
-  const E = { box: null, mouse: null, rainbow: null, laser: { on: false, x: 0, y: 0 } };
+  const E = { box: null, mouse: null, rainbow: null, wheel: null, laser: { on: false, x: 0, y: 0 } };
   const cost = { buf: new Float32Array(240), i: 0, n: 0, slowFor: 0, throttle: false, frames: 0 };
 
-  let offline = false, dragging = null, openId = null, lastCreated = null;
+  let offline = false, dragging = null, openId = null, lastCreated = null, lastWorked = null;
   let nextId = 1, running = false, rafId = 0, idleId = 0, lastTs = 0, skip = false, accum = 0;
   let hoverCat = null, holdStart = 0, holdAnchor = { x: 0, y: 0 }, prevCursor = null, cursorSet = false;
   let refreshQueued = false, forceFull = true, unsub = null, hiddenAt = 0;
@@ -878,7 +937,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
   /* ---------------------------------------------------------------- sprites */
   const sprites = new Map();
   function sprite(spec, coat, eye, flip) {
-    const key = `${spec.p}|${spec.f || 0}|${spec.t || 0}|${spec.h || ''}|${spec.a || ''}|${spec.s ? 1 : 0}|${spec.m || ''}|${coat}|${eye}|${flip ? 1 : 0}`;
+    const key = `${spec.p}|${spec.f || 0}|${spec.t || 0}|${spec.h || ''}|${spec.a || ''}|${spec.s ? 1 : 0}|${spec.m || ''}|${spec.g || ''}|${coat}|${eye}|${flip ? 1 : 0}`;
     let s = sprites.get(key);
     if (!s) { s = paintFrame(spec, coat, eye, flip, G.theme, G.k); sprites.set(key, s); }
     return s;
@@ -984,12 +1043,12 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     }
   }
   // allowed body-centre intervals on a horizontal line at y for something h tall
-  function freeSpans(y, x1, x2, h) {
+  function freeSpans(y, x1, x2, h, half = SZ.half) {
     let out = [[x1, x2]];
     const top = y - h, M = 2;
     for (const r of W.avoid.concat(W.content)) {
       if (r.bottom <= top - M || r.top >= y + M) continue;
-      const bl = r.left - M - SZ.half, br = r.right + M + SZ.half;
+      const bl = r.left - M - half, br = r.right + M + half;
       const next = [];
       for (const s of out) {
         if (br <= s[0] || bl >= s[1]) next.push(s);
@@ -1027,7 +1086,8 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     return groundX(near + rand(-range, range));
   }
   // a reachable perch at a card's top corner, or null. Climbing happens along the card's side.
-  function corner(card, side, anyReach) {
+  // far: when the lane's cards end too high to jump to, the way up is the lane's own edge (via)
+  function corner(card, side, anyReach, far) {
     if (!card || !card.vis || card.lane === 'waiting_on_me') return null;
     const r = card.rect, px = G.px, edge = side > 0 ? r.right : r.left, y = r.top, P = SZ.perch;
     const others = W.content.filter((b) => b.id !== card.id);
@@ -1044,18 +1104,20 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       if ((side > 0 ? x > edge : x < edge) || !clear(box(x))) return null;
     }
     // the climb is brief, so it may graze the edge of a panel; the perch itself may not
-    const g = 6, strip = { left: (side > 0 ? edge - px : edge - SZ.climbW) + g, right: (side > 0 ? edge + SZ.climbW : edge + px) - g, top: y - 9 * px - SZ.hat + g, bottom: W.groundY - g };
+    const high = !anyReach && W.groundY - stackBottom(card.lane) > MOTION.reach;
+    const L = high && far ? W.laneMap.get(card.lane).rect : null, via = L ? (side > 0 ? L.right : L.left) : null, foot = via ?? edge;
+    const g = 6, strip = { left: (side > 0 ? edge - px : foot - SZ.climbW) + g, right: (side > 0 ? foot + SZ.climbW : edge + px) - g, top: y - 9 * px - SZ.hat + g, bottom: W.groundY - g };
     if (strip.left < 0 || strip.right > W.vw || hits(strip, W.avoid)) return null;
     // the stack must start within a jump of the floor; the cat never hangs on blank lane
-    if (!anyReach && W.groundY - stackBottom(card.lane) > MOTION.reach) return null;
+    if (high && via === null) return null;
     // stand beside the card's side to jump; if that spot is taken, jump from just under the card
-    const base = [edge + side * SZ.base, edge - side * SZ.base, edge - side * 2 * SZ.base].find(onGround);
+    const base = [foot + side * SZ.base, foot - side * SZ.base, foot - side * 2 * SZ.base].find(onGround);
     if (base === undefined) return null;
-    return { card, side, x, y, edge, base, pullX, lane: card.lane };
+    return { card, side, x, y, edge, base, pullX, lane: card.lane, via };
   }
-  function cornerOf(card, prefer) {
+  function cornerOf(card, prefer, far) {
     const sides = prefer ? [prefer, -prefer] : Math.random() < 0.5 ? [1, -1] : [-1, 1];
-    for (const s of sides) { const k = corner(card, s); if (k) return k; }
+    for (const s of sides) { const k = corner(card, s, false, far); if (k) return k; }
     return null;
   }
   // bottom of the lane's lowest visible card: a jump from the floor grabs its side if it can
@@ -1078,6 +1140,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       x: 0, y: 0, dir: -1, mode: 'floor', surf: 'ground', perch: null, wall: null,
       st: 'idle', t: 0, anim: 0, alpha: 1, a: {}, plan: [], then: null, step: null,
       life: o.life || rand(180, 600), scarf: false, hat, mark: o.mark || null, buster: !!o.buster,
+      size: o.size || null, own: o.own || null, fan: o.fan || null, fresh: !!o.own,
       bang: 0, bubble: null, hoverT: 0, zt: 1, hearts: 0, blinkIn: rand(2, 5), blinkT: 0, earIn: rand(6, 12), earT: 0,
       wag: 0, wagT: 0, wagRate: 0, ox: 0, oy: 0, sq: 0, vis: true, rect: { x: 0, y: 0, w: 0, h: 0 },
       spec: { p: 'sit' }, flip: false, dx: 0, dy: 0,
@@ -1100,20 +1163,27 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       if (dest.corner && dest.corner.card.id === at.k.card.id && dest.corner.side === at.k.side) return steps;
       if (Math.abs(c.x - at.k.pullX) > 0.5) steps.push({ k: 'walk', x: at.k.pullX });
       steps.push({ k: 'face', dir: -at.k.side }, { k: 'over', corner: at.k });
-      at = { kind: 'wall', edge: at.k.edge, side: at.k.side, lane: at.k.lane, y: at.k.y };
+      at = { kind: 'wall', edge: at.k.edge, side: at.k.side, lane: at.k.lane, y: at.k.y, via: at.k.via };
     }
     if (at.kind === 'wall') {
       const K = dest.corner;
       if (K && K.lane === at.lane && K.side === at.side) { steps.push({ k: 'climb', y: K.y }, { k: 'pull', corner: K }); settleOn(steps, K); return steps; }
       const letGo = W.groundY - SZ.below - Math.min(MOTION.dropMax, 14 * px);
-      if (at.y < letGo) steps.push({ k: 'climb', y: letGo });
+      if (at.y < letGo) steps.push({ k: 'climb', y: letGo, edge: at.via ?? undefined });
       steps.push({ k: 'drop' }, { k: 'land' });
-      at = { kind: 'ground', x: at.edge + at.side * SZ.base };
+      at = { kind: 'ground', x: (at.via ?? at.edge) + at.side * SZ.base };
     }
     if (dest.ground !== undefined) { steps.push({ k: 'walk', x: groundX(dest.ground) }); return steps; }
     const K = dest.corner;
     if (!K) return steps;
-    steps.push({ k: 'walk', x: K.base }, { k: 'face', dir: K.edge < K.base ? -1 : 1 }, { k: 'crouch' }); // face the card's side
+    steps.push({ k: 'walk', x: K.base }, { k: 'face', dir: (K.via ?? K.edge) < K.base ? -1 : 1 }, { k: 'crouch' }); // face the card's side
+    if (K.via != null) {
+      // up the lane's edge, then across to the card's side once level with it
+      steps.push({ k: 'leap', edge: K.via, side: K.side, lane: K.lane, via: K.via, y: W.groundY - SZ.below - 20 * px }, { k: 'cling' });
+      steps.push({ k: 'climb', y: Math.min(W.groundY - SZ.below - 20 * px, K.card.rect.bottom - 6 * px) }, { k: 'climb', y: K.y, edge: K.edge }, { k: 'pull', corner: K });
+      settleOn(steps, K);
+      return steps;
+    }
     // the grab lands on the lowest card: hind paws level with its bottom edge, front paws on its side
     const grip = Math.min(W.groundY - SZ.below - 6 * px, stackBottom(K.lane) - SZ.below);
     steps.push({ k: 'leap', edge: K.edge, side: K.side, lane: K.lane, y: Math.max(K.y, grip) }, { k: 'cling' });
@@ -1175,11 +1245,16 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
         s.u = u;
         c.x = s.x0 + (s.x1 - s.x0) * u;
         c.y = s.y0 + (s.y1 - s.y0) * (1 - (1 - u) * (1 - u));
-        if (u >= 1) { c.mode = 'wall'; c.wall = { edge: s.edge, side: s.side, lane: s.lane }; c.x = s.x1; c.y = s.y1; done = true; }
+        if (u >= 1) { c.mode = 'wall'; c.wall = { edge: s.edge, side: s.side, lane: s.lane, via: s.via }; c.x = s.x1; c.y = s.y1; done = true; }
         break;
       }
       case 'climb': {
         const up = s.y < c.y, sp = up ? M.climb : M.down, dy = s.y - c.y;
+        if (s.edge !== undefined && c.wall) { // sidle over to another edge on the way
+          const dx = s.edge - c.wall.edge;
+          c.wall.edge += sign(dx) * Math.min(Math.abs(dx), sp * dt);
+          c.x = c.wall.edge + c.wall.side * px / 2;
+        }
         if (Math.abs(dy) <= sp * dt) { c.y = s.y; done = true; } else c.y += sign(dy) * sp * dt;
         break;
       }
@@ -1188,7 +1263,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
         if (s.t >= M.pull * 3) {
           const K = s.corner;
           if (s.k === 'pull') { setFloor(c, 'card:' + K.card.id, K.pullX, K.y); c.perch = K; c.dir = -K.side; }
-          else { c.mode = 'wall'; c.perch = null; c.wall = { edge: K.edge, side: K.side, lane: K.lane }; c.x = K.edge + K.side * px / 2; c.y = K.y; c.dir = -K.side; }
+          else { c.mode = 'wall'; c.perch = null; c.wall = { edge: K.edge, side: K.side, lane: K.lane, via: K.via }; c.x = K.edge + K.side * px / 2; c.y = K.y; c.dir = -K.side; }
           done = true;
         }
         break;
@@ -1238,7 +1313,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     } else if (s.k === 'over' || s.k === 'pull') {
       const K = s.corner;
       c.x = K.edge + K.side * px / 2; c.y = K.y; c.dir = -K.side; c.mode = 'wall';
-      if (s.k === 'pull') c.wall = { edge: K.edge, side: K.side, lane: K.lane };
+      if (s.k === 'pull') c.wall = { edge: K.edge, side: K.side, lane: K.lane, via: K.via };
       c.perch = null;
     }
   }
@@ -1314,7 +1389,8 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     c.st = st; c.t = 0; c.a = a || {};
     c.ox = 0; c.oy = 0; c.wagRate = 0;
     switch (st) {
-      case 'idle': c.a.roll = c.a.roll ?? rand(4, 10); c.a.pause = rand(0.6, 1.8); break;
+      case 'idle': c.a.roll = c.fresh ? 0 : c.a.roll ?? rand(4, 10); // a regular gets straight to it
+        c.a.pause = rand(0.6, 1.8); break;
       case 'sit': c.a.dur = c.a.dur ?? rand(6, 14); break;
       case 'groom': c.a.dur = c.a.dur ?? rand(4, 7); break;
       case 'stretch': c.a.dur = still() ? 1.2 : 2.4; break;
@@ -1323,6 +1399,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
         c.a.dur = c.a.dur ?? rand(60, 240) * (c.pers === 'sleepy' ? 1.4 : 1) * (wk ? 1.4 : 1) * (c.kitten ? 0.4 : 1);
         c.zt = 0.8; break;
       }
+      case 'lap': c.a.dur = c.a.dur ?? rand(14, 24); c.a.purrIn = 0; break;
       case 'startle': c.bang = 0.9; break;
       case 'sulk': c.a.dur = c.a.dur ?? 2.2; break;
       case 'act': c.a = { pose: { p: 'sit' }, dur: 1, anim: 'none', ...c.a }; if (c.a.face !== undefined) faceX(c, c.a.face); break;
@@ -1350,12 +1427,16 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     return null;
   }
 
+  // a card nobody is reading, moving, or already lying on
+  function nappable(k) {
+    const hovered = cardAt(ptr.x, ptr.y);
+    return k.vis && k.lane !== 'waiting_on_me' && k.id !== dragging && k.id !== openId && !(hovered && hovered.id === k.id) && !targeted(k.id);
+  }
   // naps: Done is the favourite, then Ready, then In flight; never Waiting on me
   function napChoices() {
     const out = [];
-    const hovered = cardAt(ptr.x, ptr.y);
     for (const k of W.cards) {
-      if (!k.vis || k.lane === 'waiting_on_me' || k.id === dragging || k.id === openId || (hovered && hovered.id === k.id) || targeted(k.id)) continue;
+      if (!nappable(k)) continue;
       const K = cornerOf(k);
       if (!K) continue;
       out.push({ K, score: (k.lane === 'done' ? 3 : k.lane === 'ready' ? 2 : 1) + rand(0, 1.3) });
@@ -1373,6 +1454,22 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     });
     if (!ok) { c.target = null; setState(c, 'idle'); }
     return ok;
+  }
+  // the lap cat: onto the card being worked on, the one an agent touched last if it can be reached
+  function lapNap(c) {
+    const ks = W.cards.filter((k) => k.lane === 'in_flight' && nappable(k)).map((k) => ({ k, r: k.id === lastWorked ? 1 : Math.random() })).sort((a, b) => b.r - a.r);
+    for (const { k } of ks) {
+      const K = cornerOf(k, undefined, true);
+      if (K) return napOn(c, K, (cc) => setState(cc, 'act', { pose: { p: 'crouch' }, dur: still() ? 0.6 : 1.4, anim: 'turn', then: (c3) => setState(c3, 'lap') }));
+    }
+    return false;
+  }
+  // the thing a regular visitor comes for; false when the board has no room for it right now
+  function ownThing(c) {
+    if (offline) return false;
+    if (c.own === 'wheel') return startWheel(c);
+    if (c.own === 'lap') return lapNap(c);
+    return false;
   }
   function floorNap(c) {
     const lanes = W.lanes.filter((l) => l.lane !== 'waiting_on_me');
@@ -1408,6 +1505,8 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       // perched without a nap: look around a little, then climb down
       return go(c, { ground: c.perch.base }, (cc) => setState(cc, 'idle')) || setState(c, 'sit');
     }
+    // first thing on a visit, then every so often
+    if (c.fresh) { c.fresh = false; if (ownThing(c)) return undefined; }
     const hr = clock().getHours(), night = hr >= 22 || hr < 5, weekend = [0, 6].includes(clock().getDay());
     const w = { sit: 30, groom: 15, stretch: 10, nap: 22, walk: 23 };
     if (c.pers === 'sleepy') { w.nap *= 2; w.sit *= 1.2; }
@@ -1418,6 +1517,8 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     if (c.pers === 'curious' && lastCreated && W.cardMap.get(lastCreated)) w.visit = 20;
     if (chaseOk() && (c.pers === 'curious' || Math.random() < 0.3)) w.chase = 4;
     if (c.variant === 'liquid') w.pour = 18;
+    if (c.own === 'wheel' || c.own === 'lap') w.own = 45;
+    if (c.own === 'wander') { w.walk = 90; w.nap = 8; }
     if (offline) w.nap = 0;
     if (c.kitten) { w.nap = 0; w.groom = 5; }
     const keys = Object.keys(w).filter((k) => w[k] > 0);
@@ -1428,6 +1529,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       case 'groom': return setState(c, 'groom');
       case 'stretch': return setState(c, 'stretch');
       case 'yawn': return setState(c, 'act', { pose: { p: 'sit', h: 'yawn' }, dur: 1.6, then: (cc) => setState(cc, 'sit') });
+      case 'own': if (!ownThing(c)) setState(c, 'sit'); return undefined;
       case 'nap': if (!pickNap(c)) setState(c, 'sit'); return undefined;
       case 'zoom': {
         const x = groundSpot();
@@ -1473,7 +1575,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     if (c.st === 'fade') { c.alpha = Math.max(0, 1 - c.t / 0.4); if (c.t >= 0.4) c.dead = true; return; }
     if (c.alpha < 1 && !(c.plan[0] && c.plan[0].k === 'tele')) c.alpha = Math.min(1, c.alpha + dt / 0.15);
     // lifetime (naps extend it)
-    if (c.st !== 'sleep' && c.st !== 'leave' && c.st !== 'loaf' && c.st !== 'box') {
+    if (c.st !== 'sleep' && c.st !== 'leave' && c.st !== 'loaf' && c.st !== 'box' && c.st !== 'lap' && c.st !== 'wheel') {
       c.life -= dt;
       if (c.life <= 0 && awake(c)) { leave(c); return; }
     }
@@ -1502,20 +1604,21 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     setState(c, 'startle', { cause });
     if (still()) c.bang = 1.0;
   }
+  // turn to the open side and hop just past the card's edge, then drop
+  function hopOff(c) {
+    const K = c.perch;
+    c.perch = null;
+    c.dir = K.side;
+    c.plan = [{ k: 'hop', init: true, t: 0, vx: K.side * 70, vy: -55, x0: c.x, reach: Math.abs(K.edge + K.side * SZ.base - c.x) }, { k: 'land' }];
+    c.mode = 'air';
+  }
   function afterStartle(c) {
     if (still()) {
       c.perch = null; c.mode = 'floor';
       setFloor(c, 'ground', groundX(c.x), W.groundY);
       return flee(c);
     }
-    if (c.perch) {
-      const K = c.perch;
-      c.perch = null;
-      c.dir = K.side; // turn to the open side and hop just past the card's edge, then drop
-      c.plan = [{ k: 'hop', init: true, t: 0, vx: K.side * 70, vy: -55, x0: c.x, reach: Math.abs(K.edge + K.side * SZ.base - c.x) }, { k: 'land' }];
-      c.mode = 'air'; c.then = (cc) => flee(cc);
-      return undefined;
-    }
+    if (c.perch) { hopOff(c); c.then = (cc) => flee(cc); return undefined; }
     if (c.mode === 'wall') { c.plan = [{ k: 'drop' }, { k: 'land' }]; c.then = (cc) => flee(cc); return undefined; }
     return flee(c);
   }
@@ -1534,11 +1637,15 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
   }
 
   function reseatAll() {
+    if (E.wheel) {
+      E.wheel.y = W.groundY;
+      if (!wheelSpans().some((s) => E.wheel.x >= s[0] - 1 && E.wheel.x <= s[1] + 1)) dropWheel(); // a card needs the room
+    }
     for (const c of cats) {
       if (c.perch) {
         const k = W.cardMap.get(c.perch.card.id);
         if (!k || !k.vis || k.lane !== c.perch.lane) { startleCat(c, 'moved'); continue; }
-        const K = corner(k, c.perch.side) || { ...c.perch, card: k, y: k.rect.top, x: (c.perch.side > 0 ? k.rect.right : k.rect.left) - c.perch.side * SZ.corner, edge: c.perch.side > 0 ? k.rect.right : k.rect.left };
+        const K = corner(k, c.perch.side, false, c.perch.via != null) || { ...c.perch, card: k, y: k.rect.top, x: (c.perch.side > 0 ? k.rect.right : k.rect.left) - c.perch.side * SZ.corner, edge: c.perch.side > 0 ? k.rect.right : k.rect.left };
         c.perch = K;
         if (!c.plan.length) { c.x = K.x; c.y = K.y; }
         continue;
@@ -1547,7 +1654,9 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
         const lane = W.laneMap.get(c.wall.lane);
         if (!lane) { c.plan = [{ k: 'drop' }, { k: 'land' }]; c.then = (cc) => setState(cc, 'idle'); continue; }
         const card = W.cards.find((k) => k.lane === c.wall.lane && k.vis);
-        if (card) { c.wall.edge = c.wall.side > 0 ? card.rect.right : card.rect.left; c.x = c.wall.edge + c.wall.side * G.px / 2; }
+        // on the lane's own edge: let go if the lane moved, otherwise carry on
+        if (c.wall.via != null) { if (Math.abs((c.wall.side > 0 ? lane.rect.right : lane.rect.left) - c.wall.via) > 1) { c.plan = [{ k: 'drop' }, { k: 'land' }]; c.then = (cc) => setState(cc, 'idle'); continue; } }
+        else if (card) { c.wall.edge = c.wall.side > 0 ? card.rect.right : card.rect.left; c.x = c.wall.edge + c.wall.side * G.px / 2; }
         for (const s of c.plan) if (s.corner) { const k = W.cardMap.get(s.corner.card.id); if (!k || !k.vis) { c.plan = [{ k: 'drop' }, { k: 'land' }]; c.then = (cc) => setState(cc, 'idle'); break; } }
         continue;
       }
@@ -1558,6 +1667,13 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     }
     if (E.box) E.box.y = W.groundY;
     if (E.mouse) E.mouse.y = W.groundY;
+  }
+
+  function petAsleep(c, dt, stillNow) {
+    if (!c.petting) return;
+    c.hearts -= dt;
+    if (c.hearts <= 0) { c.hearts = 0.55; const h = headPos(c); fx('heart', h.x, h.y, { life: 1.3, still: stillNow, dir: h.fwd }); purr(); }
+    if (hoverCat !== c) c.petting = false;
   }
 
   /* per-state updates */
@@ -1586,11 +1702,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
         c.zt -= dt;
         if (c.zt <= 0) { c.zt = 1.9; const h = headPos(c); fx('zzz', h.x, h.y, { life: 3.4, dir: h.fwd }); }
       }
-      if (c.petting) {
-        c.hearts -= dt;
-        if (c.hearts <= 0) { c.hearts = 0.55; const h = headPos(c); fx('heart', h.x, h.y, { life: 1.3, still: stillNow, dir: h.fwd }); purr(); }
-        if (hoverCat !== c) c.petting = false;
-      }
+      petAsleep(c, dt, stillNow);
       if (c.a.dur !== Infinity && c.t >= c.a.dur) {
         if (c.perch) setState(c, 'act', { pose: { p: 'crouch', h: 'blink' }, dur: 0.8, then: (cc) => setState(cc, 'idle') });
         else setState(c, 'stretch');
@@ -1605,7 +1717,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       const A = c.a, u = Math.min(1, c.t / A.dur);
       c.ox = 0; c.oy = 0;
       if (!stillNow) {
-        if (A.anim === 'bounce') c.oy = -Math.round(Math.abs(Math.sin(u * Math.PI * (A.n || 1))) * 8) * G.px;
+        if (A.anim === 'bounce') c.oy = -Math.round(Math.abs(Math.sin(u * Math.PI * (A.n || 1))) * (A.lift || 8)) * G.px;
         else if (A.anim === 'spin') { c.oy = -Math.round(Math.sin(u * Math.PI) * 10) * G.px; c.dir = Math.floor(c.t * 6) % 2 ? 1 : -1; }
         else if (A.anim === 'bonk') c.ox = u < 0.2 ? c.dir * G.px * (u < 0.1 ? 1 : 0) : 0;
         else if (A.anim === 'sniff') c.oy = Math.floor(c.t * 5) % 2 ? G.px : 0;
@@ -1629,26 +1741,44 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       if (k === 'laser') tgt = E.laser.on ? E.laser : null;
       else if (k === 'mouse') tgt = E.mouse && !E.mouse.gone ? E.mouse : null;
       else tgt = c.t < (c.a.dur || 3) && ptr.inside ? ptr : null;
-      if (!tgt || !onFloor(c)) { setState(c, 'sit', { dur: 1.2 }); return; }
+      if (!tgt || !onFloor(c)) { if (offline && c.fan) gutterSleep(c); else setState(c, 'sit', { dur: 1.2 }); return; }
+      const fan = k === 'laser' ? c.fan : null, reach = fan ? fan.reach : 24;
       faceX(c, tgt.x);
       if (c.a.crouch > 0) {
         c.a.crouch -= dt;
         c.ox = Math.floor(c.t * 10) % 2 ? G.px : 0;
         if (c.a.crouch <= 0) {
           c.ox = 0;
-          setState(c, 'act', { pose: { p: 'run', f: 0 }, dur: 0.35, anim: 'bounce', n: 1, then: (cc) => { if (k === 'mouse') batMouse(); setState(cc, 'chase', { kind: k, dur: 1.5 }); } });
+          setState(c, 'act', { kind: k, pose: { p: 'run', f: 0 }, dur: 0.35, anim: 'bounce', n: 1, lift: fan ? fan.lift : 8, then: (cc) => { if (k === 'mouse') batMouse(); if (cc.size === 'big') for (const s of [-1, 1]) fx('dust', cc.x + s * SZ.half, cc.y - 2 * G.px, { life: 0.45 }); setState(cc, 'chase', { kind: k, dur: 1.5 }); } });
         }
         return;
       }
       const d = Math.abs(tgt.x - c.x);
-      if (d < (k === 'cursor' ? 60 : 30)) {
+      if (d < (k === 'cursor' ? 60 : reach + 6)) {
         if (k === 'cursor') { setState(c, 'sit', { dur: 1, look: tgt.x }); return; }
-        c.a.crouch = 0.8; return;
+        c.a.crouch = fan ? fan.wiggle : 0.8; return;
       }
       c.a.replan -= dt;
-      if (c.a.replan <= 0 && !c.plan.length) { c.a.replan = 0.4; go(c, { ground: tgt.x + (tgt.x < c.x ? 24 : -24) }, null, k === 'cursor' ? MOTION.hurry : MOTION.run); }
+      if (c.a.replan <= 0 && !c.plan.length) { c.a.replan = 0.4; go(c, { ground: tgt.x + (tgt.x < c.x ? reach : -reach) }, null, k === 'cursor' ? MOTION.hurry : fan ? fan.speed : MOTION.run); }
     },
     loaf() {},
+    // settled on a card: a loaf with slow blinks, purring, then curled up for a real nap
+    lap(c, dt, stillNow) {
+      petAsleep(c, dt, stillNow);
+      c.a.purrIn -= dt;
+      if (c.a.purrIn <= 0) { c.a.purrIn = rand(6, 9); say(c, 'purr', 1.6); purr(); }
+      if (c.t >= c.a.dur) setState(c, 'sleep');
+    },
+    wheel(c, dt, stillNow) {
+      const b = E.wheel;
+      if (!b || b.cat !== c || stillNow) { exitWheel(c); return; }
+      b.run += dt;
+      const sp = MOTION.run * 1.3 * clamp(Math.min(b.run / 1.2, (b.life - b.run) / 1.6), 0.2, 1); // up to speed, and down again
+      b.dist += sp * dt;
+      c.gait = sp >= 45 ? 'run' : 'walk';
+      c.oy = -WHEEL.lift * G.px;
+      if (b.run >= b.life) exitWheel(c);
+    },
     // liquid cat: slump, slide along the floor as a puddle, pull back together
     pour(c, dt, stillNow) {
       if (stillNow) { setState(c, 'sit'); return; }
@@ -1684,6 +1814,51 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     setState(c, 'act', { pose: { p: 'crouch' }, dur: 0.3, anim: 'bounce', n: 1 });
   }
 
+  /* the wheel: it turns up where there is room, the cat walks over, runs, and it goes again */
+  const wheelSpans = () => { const half = (WHEEL.r + 1) * G.px; return freeSpans(W.groundY, half + 4, W.vw - half - 4, (WHEEL.r * 2 + WHEEL.foot + 1) * G.px, half); };
+  function startWheel(c) {
+    if (still() || E.wheel) return false;
+    const spans = wheelSpans(), want = c.x + rand(-320, 320);
+    if (!spans.length) return false;
+    const x = spans.map((s) => clamp(want, s[0], s[1])).sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
+    const b = { x, y: W.groundY, t: 0, run: 0, dist: 0, life: rand(12, 22), cat: c, out: 0, right: false };
+    E.wheel = b;
+    setState(c, 'idle', { roll: Infinity, wheel: true });
+    const side = c.x < x ? -1 : 1;
+    go(c, { ground: x + side * (WHEEL.r + 6) * G.px }, (cc) => {
+      faceX(cc, x);
+      cc.plan = [{ k: 'crouch' }, { k: 'wait', d: 0.2 }];
+      cc.then = (c3) => {
+        if (E.wheel !== b || b.cat !== c3) { setState(c3, 'idle'); return; }
+        setFloor(c3, 'ground', b.x, W.groundY);
+        setState(c3, 'wheel');
+        c3.oy = -WHEEL.lift * G.px; b.right = c3.dir > 0;
+      };
+    }, MOTION.hurry);
+    startLoop();
+    return true;
+  }
+  function exitWheel(c) {
+    if (E.wheel && E.wheel.cat === c) E.wheel.cat = null;
+    setFloor(c, 'ground', groundX(c.x), W.groundY);
+    setState(c, 'act', { pose: { p: 'crouch' }, dur: 0.3, anim: 'bounce', n: 1, then: (cc) => setState(cc, 'act', { pose: { p: 'sit', h: 'happy' }, dur: 1.4 }) });
+  }
+  // let go of the wheel, whoever is on it or on the way to it
+  function dropWheel() {
+    const b = E.wheel, c = b && b.cat;
+    if (!c) return;
+    b.cat = null;
+    if (c.st === 'wheel') exitWheel(c);
+    else if (c.a.wheel) { c.plan = []; c.then = null; setState(c, 'idle'); }
+  }
+  function updateWheel(dt) {
+    const b = E.wheel, c = b.cat;
+    b.t += dt;
+    // the cat was called away before or during the run
+    if (c && (c.dead || !cats.includes(c) || (c.st !== 'wheel' && !c.a.wheel))) b.cat = null;
+    if (!b.cat) { b.out += dt; if (b.out >= 0.5) { ghosts.push(b._b); E.wheel = null; } }
+  }
+
   /* ---------------------------------------------------------------- spawning */
   function enterFromSide(c) {
     const P = W.ground.pick;
@@ -1716,9 +1891,13 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     if (!W.ground || !W.ground.pick.length) return null;
     const busterOut = cats.some((c) => c.buster);
     if (o.buster && busterOut) return null;
-    const buster = !!o.buster || (!o.kitten && !o.coat && !o.guest && !o.name && !busterOut && Math.random() < BUSTER.odds);
-    let id = buster ? BUSTER : null;
-    if (!buster && !o.kitten && !o.coat && !o.guest) {
+    const buster = !!o.buster || (!o.kitten && !o.coat && !o.guest && !o.name && !o.regular && !busterOut && Math.random() < BUSTER.odds);
+    const missing = REGULARS.filter((q) => !cats.some((c) => c.own && c.name === q.name));
+    if (o.regular && !missing.some((q) => q.name === o.regular)) return null;
+    const drops = !buster && !o.kitten && !o.coat && !o.guest && !o.name && missing.length && Math.random() < REGULAR_ODDS;
+    const regular = o.regular ? missing.find((q) => q.name === o.regular) : drops ? pick(missing) : null;
+    let id = buster ? BUSTER : regular;
+    if (!id && !o.kitten && !o.coat && !o.guest) {
       const out = new Set(cats.filter((c) => c.name).map((c) => c.name));
       const avail = R.filter((r) => !out.has(r.name));
       if (avail.length && Math.random() < 0.85) id = pick(avail);
@@ -1735,9 +1914,10 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       name: o.name || (id && id.name) || null,
       coat: o.coat || (id && id.coat) || (o.kitten ? pick(['orange', 'gray', 'black', 'calico']) : coatPick()),
       pers: o.personality || (id && id.personality) || pick(PERSONALITIES),
-      kitten: o.kitten, variant: buster ? null : o.variant || (!id && !o.kitten && !o.coat ? (Math.random() < 0.05 ? 'loaf' : Math.random() < 0.07 ? 'liquid' : null) : null),
+      kitten: o.kitten, variant: buster || regular ? null : o.variant || (!id && !o.kitten && !o.coat ? (Math.random() < 0.05 ? 'loaf' : Math.random() < 0.07 ? 'liquid' : null) : null),
       leader: o.leader, life: o.kitten ? rand(120, 300) : undefined, hat: o.hat || (buster ? busterHat() : undefined),
-      eyes: buster ? BUSTER.eyes : undefined, mark: buster ? BUSTER.mark : null, buster,
+      eyes: id ? id.eyes : undefined, mark: buster ? BUSTER.mark : null, buster,
+      ...(regular ? { size: regular.size, own: regular.own, fan: regular.fan } : null),
     });
     cats.push(c);
     if (c.variant === 'loaf') {
@@ -1865,11 +2045,12 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     },
     'card:opened'({ id }) {
       openId = id;
-      for (const c of perchedOn(id)) if (c.st === 'sleep') setState(c, 'idle');
+      for (const c of perchedOn(id)) if (c.st === 'sleep' || c.st === 'lap') setState(c, 'idle');
     },
     'card:closed'() { openId = null; },
     'card:deleted'({ id }) { for (const c of perchedOn(id)) startleCat(c, 'moved'); },
     'agent:started'({ id }) {
+      lastWorked = id;
       const c = nearest(W.vw / 2, W.groundY, onFloor) || cats.find((x) => interruptible(x));
       if (!c) { forcedSpawn(); return; }
       c.scarf = id || true;
@@ -1877,6 +2058,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       setState(c, 'act', { pose: { p: 'sit', h: 'happy' }, dur: 0.6, anim: 'bounce', n: 1 });
     },
     'agent:note'({ id }) {
+      lastWorked = id;
       const k = cardCenter(id);
       if (!k) return;
       const c = nearest(k.x, k.y);
@@ -1988,6 +2170,30 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     E.laser.on = on; E.laser.x = ptr.x; E.laser.y = ptr.y;
     if (on) startLoop();
   }
+  // everyone up and about on the floor goes for the dot; the two who love it drop anything for it
+  function chaseLaser() {
+    for (const c of cats) {
+      if (c.dead) continue;
+      if (c.fan) rushLaser(c);
+      else if (interruptible(c) && onFloor(c) && c.st !== 'chase' && c.a.kind !== 'laser') setState(c, 'chase', { kind: 'laser' });
+    }
+  }
+  function rushLaser(c) {
+    if (busyStates.includes(c.st) && c.st !== 'enter') return;
+    if (c.scared) return;
+    const s = c.plan[0];
+    if (c.a.kind === 'laser') {
+      // on the way: follow the dot as it moves
+      if (c.st === 'chase' && s && s.k === 'walk') s.x = groundX(E.laser.x + (E.laser.x < c.x ? c.fan.reach : -c.fan.reach));
+      return;
+    }
+    if (c.mode === 'air' || (s && s.k === 'over')) return; // paws first, then the dot
+    if (c.inBox) exitBox(c);
+    c.target = null; c.petting = false; c.gutter = false; c.then = null; c.plan = [];
+    setState(c, 'chase', { kind: 'laser' });
+    if (c.perch) hopOff(c);
+    else if (c.mode === 'wall') c.plan = [{ k: 'drop' }, { k: 'land' }];
+  }
   function setCursorHint(on) {
     const st = document.documentElement.style;
     if (on && !cursorSet) { prevCursor = st.cursor; st.cursor = 'pointer'; cursorSet = true; }
@@ -2049,7 +2255,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
   function onKeyUp(e) { if (e.key === 'Shift') { shiftDown = false; updateLaser(); } }
   function onBlur() { shiftDown = false; E.laser.on = false; }
   function startPet(c) {
-    if (c.st === 'sleep' || c.st === 'loaf' || c.st === 'box') { c.petting = true; c.hearts = 0; return; }
+    if (c.st === 'sleep' || c.st === 'loaf' || c.st === 'box' || c.st === 'lap') { c.petting = true; c.hearts = 0; return; }
     if (c.perch) return;
     if (awake(c) && c.st !== 'act') { c.plan = []; setState(c, 'petted'); }
   }
@@ -2104,6 +2310,8 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       case 'sulk': return { p: 'sit', h: 'sad', t: 3 };
       case 'petted': return { p: 'sit', h: 'happy', t: wagFrame() };
       case 'act': return c.a.pose || { p: 'sit' };
+      case 'lap': return { p: 'loaf', h: !stillNow && c.t % 4.5 > 3.1 ? 'blink' : undefined }; // slow blinks
+      case 'wheel': { const g = (E.wheel ? E.wheel.dist : 0) / px; return c.gait === 'run' ? { p: 'run', f: mod(g / MOTION.runStep, 4) } : { p: 'walk', f: mod(g, 8) }; }
       case 'loaf': return { p: 'loaf', h: c.blinkT > 0 ? 'blink' : undefined };
       case 'pour': return { p: 'puddle', f: c.t > 0.5 && c.t < 2.1 ? 1 : 0 };
       case 'box': return { p: 'sit', h: head() };
@@ -2164,6 +2372,15 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     if (part !== 'front') ctx.drawImage(bk.cv, snap(left - px), snap(b.y - (f.h + bk.h - 1) * px), bk.cv.width / G.dpr, bk.cv.height / G.dpr);
     if (part !== 'back') ctx.drawImage(f.cv, snap(left), snap(b.y - f.h * px + px), f.cv.width / G.dpr, f.cv.height / G.dpr);
   }
+  // the ring turns with the paws: same distance, same direction
+  const wheelFrame = (b) => mod((b.dist / G.px / WHEEL.r) * (WHEEL.marks / (Math.PI * 2)) * WHEEL.frames, WHEEL.frames);
+  const wheelAlpha = (b) => clamp(Math.min(b.t / 0.4, 1 - b.out / 0.5), 0, 1);
+  function drawWheel(b) {
+    const s = fxSprite('wheel' + wheelFrame(b), b.right), px = G.px;
+    ctx.globalAlpha = wheelAlpha(b);
+    ctx.drawImage(s.cv, snap(b.x - (s.w * px) / 2), snap(b.y - (s.h - 1) * px), s.cv.width / G.dpr, s.cv.height / G.dpr);
+    ctx.globalAlpha = 1;
+  }
   function drawCat(c) {
     const { f, left, top } = catDraw(c), px = G.px;
     if (c.inBox && E.box) { ctx.globalAlpha = 1; drawBox(E.box, 'back'); }
@@ -2205,6 +2422,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
   function entities() {
     const out = [];
     if (E.box && !E.box.cat) out.push({ k: 'box', o: E.box, z: 0 });
+    if (E.wheel) out.push({ k: 'wheel', o: E.wheel, z: 0 });
     if (E.mouse && !E.mouse.gone) out.push({ k: 'mouse', o: E.mouse, z: 1 });
     for (const c of cats) if (c.vis) out.push({ k: 'cat', o: c, z: 2 + c.y / 100000 });
     if (E.rainbow) out.push({ k: 'rainbow', o: E.rainbow, z: 3 });
@@ -2219,6 +2437,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       case 'part': return partSig(o);
       case 'box': return `${Math.round(o.x)}|${Math.round(o.y)}`;
       case 'mouse': return `${Math.round(o.x * G.dpr)}|${Math.round(o.y)}|${o.dir}|${(o.life < 3 ? (o.life * 4) | 0 : 9)}`;
+      case 'wheel': return `${Math.round(o.x)}|${Math.round(o.y)}|${wheelFrame(o)}|${o.right ? 1 : 0}|${(wheelAlpha(o) * 10) | 0}`;
       case 'rainbow': return `${Math.round(o.x * G.dpr)}|${(o.t * 12) | 0}`;
       default: return `${Math.round(o.x)}|${Math.round(o.y)}|${(performance.now() / 60) | 0}`;
     }
@@ -2230,6 +2449,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       case 'part': return partBounds(o);
       case 'box': return boxBounds(o);
       case 'mouse': return { x: o.x - 8 * px, y: o.y - 8 * px, w: 16 * px, h: 10 * px };
+      case 'wheel': { const w = (WHEEL.r * 2 + 4) * px, h = (WHEEL.r * 2 + WHEEL.foot + 3) * px; return { x: o.x - w / 2, y: o.y - h, w, h: h + 2 * px }; }
       case 'rainbow': return { x: o.x - 160, y: o.y - SZ.h - 10, w: 160 + SZ.w + 20, h: SZ.h + 16 };
       default: return { x: o.x - 14, y: o.y - 14, w: 28, h: 28 };
     }
@@ -2240,6 +2460,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       case 'cat': drawCat(o); break;
       case 'part': drawPart(o); break;
       case 'box': drawBox(o); break;
+      case 'wheel': drawWheel(o); break;
       case 'mouse': { const s = fxSprite('mouse', o.dir > 0); ctx.globalAlpha = o.life < 3 ? Math.max(0, o.life / 3) : 1; ctx.drawImage(s.cv, snap(o.x - (s.w * px) / 2), snap(o.y - (s.h - 1) * px), s.cv.width / G.dpr, s.cv.height / G.dpr); ctx.globalAlpha = 1; break; }
       case 'rainbow': {
         const f = still() ? 0 : mod(Math.round(o.x / px) / MOTION.runStep, 4);
@@ -2292,6 +2513,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       if (c.hat) spec.a = c.hat;
       if (c.scarf) spec.s = 1;
       if (c.mark) spec.m = c.mark;
+      if (c.size) spec.g = c.size;
       c.spec = spec;
       const { f, left, top } = catDraw(c);
       c.rect.x = left; c.rect.y = top; c.rect.w = f.w * G.px; c.rect.h = f.h * G.px;
@@ -2313,15 +2535,16 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       if (m.life <= 0) { m.gone = true; ghosts.push(m._b); E.mouse = null; }
     }
     if (E.box) E.box.t += dt;
+    if (E.wheel) updateWheel(dt);
     if (E.rainbow) {
       const r = E.rainbow; r.t += dt;
       if (stillNow) { if (r.t > 1.4) { ghosts.push(r._b); E.rainbow = null; } }
       else { r.x += MOTION.run * 2.5 * dt; if (r.x > W.vw + 180) { ghosts.push(r._b); E.rainbow = null; } else if (Math.floor(r.t * 20) % 3 === 0) fx('spark', r.x - 14, r.y - SZ.h * 0.6, { life: 0.5, a: rand(0, 6.28) }); }
     }
-    if (E.laser.on && !stillNow) for (const c of cats) if (interruptible(c) && onFloor(c) && c.st !== 'chase') setState(c, 'chase', { kind: 'laser' });
+    if (E.laser.on && !stillNow) chaseLaser();
     if (stillNow && E.laser.on) E.laser.on = false;
   }
-  const busy = () => cats.length > 0 || parts.length > 0 || E.mouse || E.box || E.rainbow || E.laser.on;
+  const busy = () => cats.length > 0 || parts.length > 0 || E.mouse || E.box || E.wheel || E.rainbow || E.laser.on;
 
   /* ---------------------------------------------------------------- loop */
   function tick(ts) {
@@ -2373,7 +2596,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     startLoop();
   }
   function clearAll() {
-    cats.length = 0; parts.length = 0; E.box = null; E.mouse = null; E.rainbow = null; E.laser.on = false;
+    cats.length = 0; parts.length = 0; E.box = null; E.mouse = null; E.rainbow = null; E.wheel = null; E.laser.on = false;
     hoverCat = null; setCursorHint(false); clicks = [];
     ctx.clearRect(0, 0, W.vw, W.vh);
     forceFull = true;
@@ -2493,7 +2716,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
   function applyScene() {
     const R = sceneReq;
     cats.length = 0; parts.length = 0;
-    E.box = null; E.mouse = null; E.rainbow = null; E.laser.on = false;
+    E.box = null; E.mouse = null; E.rainbow = null; E.wheel = null; E.laser.on = false;
     hoverCat = null; setCursorHint(false);
     const n = R.frame;
     const sit = (t0 = 0) => ({ p: 'sit', t: [0, 1, 2, 1][(Math.floor(n / 4) + t0) % 4], h: n % 40 === 20 ? 'blink' : undefined });
@@ -2555,6 +2778,7 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
       else {
         for (const c of cats) if (!c.dead) leave(c);
         E.box = null; E.mouse = null; E.laser.on = false; sim.spawnIn = 20;
+        if (E.wheel) E.wheel.cat = null;
         setTimeout(() => { if (!S.enabled) { clearAll(); running = false; stopLoop(); } }, 6000);
       }
     },
@@ -2598,11 +2822,11 @@ export function createCats({ canvas, board, settings = {}, roster = [], onRoster
     roster() { return R.map((r) => ({ ...r })); },
     debug() {
       return {
-        cats: cats.map((c) => ({ id: c.id, name: c.name, coat: c.coat, pers: c.pers, kitten: c.kitten, variant: c.variant, st: c.st, mode: c.mode, pose: c.spec.p, f: c.spec.f || 0, step: c.plan[0] ? c.plan[0].k : null, x: Math.round(c.x), y: Math.round(c.y), card: c.perch ? c.perch.card.id : null, hat: c.hat, scarf: !!c.scarf, buster: c.buster, rect: { ...c.rect } })),
-        ground: W.groundY, still: still(), offline,
+        cats: cats.map((c) => ({ id: c.id, name: c.name, coat: c.coat, pers: c.pers, kitten: c.kitten, variant: c.variant, st: c.st, mode: c.mode, pose: c.spec.p, f: c.spec.f || 0, step: c.plan[0] ? c.plan[0].k : null, x: Math.round(c.x), y: Math.round(c.y), card: c.perch ? c.perch.card.id : null, hat: c.hat, scarf: !!c.scarf, buster: c.buster, size: c.size, rect: { ...c.rect } })),
+        ground: W.groundY, still: still(), offline, wheel: E.wheel ? { x: Math.round(E.wheel.x), dist: E.wheel.dist, riding: !!E.wheel.cat && E.wheel.cat.st === 'wheel' } : null,
         corners: W.cards.filter((k) => k.vis).map((k) => [k.id, corner(k, -1) ? 'L' : '-', corner(k, 1) ? 'R' : '-'].join('')),
         // cats at rest whose sprite box overlaps a card's content box or an avoid rect (should be none)
-        restClash: cats.filter((c) => !c.plan.length && c.mode === 'floor' && ['sleep', 'sit', 'idle', 'act', 'sulk', 'groom'].includes(c.st)).filter((c) => { const b = { left: c.rect.x + G.px, top: c.rect.y + G.px, right: c.rect.x + c.rect.w - G.px, bottom: c.rect.y + c.rect.h - G.px }; return hits(b, W.avoid) || hits(b, W.content.filter((q) => !c.perch || q.id !== c.perch.card.id)); }).map((c) => c.id),
+        restClash: cats.filter((c) => !c.plan.length && c.mode === 'floor' && ['sleep', 'lap', 'sit', 'idle', 'act', 'sulk', 'groom'].includes(c.st)).filter((c) => { const b = { left: c.rect.x + G.px, top: c.rect.y + G.px, right: c.rect.x + c.rect.w - G.px, bottom: c.rect.y + c.rect.h - G.px }; return hits(b, W.avoid) || hits(b, W.content.filter((q) => !c.perch || q.id !== c.perch.card.id)); }).map((c) => c.id),
       };
     },
   };

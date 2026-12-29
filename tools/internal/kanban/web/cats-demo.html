@@ -107,6 +107,9 @@
       <button class="btn" id="b-spawn">Spawn</button>
       <button class="btn" id="b-kitten">Spawn kitten</button>
       <button class="btn" id="b-buster">Spawn Buster</button>
+      <button class="btn" data-regular="Korben">Spawn Korben</button>
+      <button class="btn" data-regular="Z">Spawn Z</button>
+      <button class="btn" data-regular="Lucy">Spawn Lucy</button>
       <button class="btn" id="b-three">Spawn 3</button>
       <button class="btn" id="b-clear">Clear cats</button>
       <button class="btn" id="b-nap">Nap on selected</button>
@@ -319,6 +322,7 @@ function runDemo() {
   $('b-kitten').onclick = () => { const a = cats.debug().cats.find((c) => !c.kitten); cats.spawn({ kitten: true, leader: a ? a.id : undefined }); };
   for (const h of BUSTER_HATS) $('p-hat').add(new Option(h, h));
   $('b-buster').onclick = () => cats.spawn({ buster: true, hat: $('p-hat').value || undefined });
+  document.querySelectorAll('[data-regular]').forEach((b) => { b.onclick = () => cats.spawn({ regular: b.dataset.regular }); });
   $('b-three').onclick = () => { for (let i = 0; i < 3; i++) cats.spawn({ noKitten: true }); };
   $('b-clear').onclick = () => cats.clear();
   $('b-nap').onclick = () => cats.trigger('nap', $('c-sel').value);
